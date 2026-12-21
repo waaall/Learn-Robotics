@@ -1,4 +1,6 @@
 // 课程与查看器共用应用源，所有部署使用服务端返回的相对查看器地址。
+import { CartIntro } from "./cart-intro";
+import { CartLab } from "./cart-lab";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { HumanoidActions, HumanoidChart, HumanoidControls, HumanoidReadings } from "./humanoid";
 import { createObservationLog, reduceObservationLog } from "./observations";
@@ -117,6 +119,7 @@ export function App() {
     courses.find((c) => c.lessons.some((l) => l.id === selected)) || courses[0];
   const lesson =
     course?.lessons.find((l) => l.id === selected) || course?.lessons[0];
+  const intro = lesson?.adapter === "line-cart" && lesson.mode === "loop";
   const index = course?.lessons.findIndex((l) => l.id === lesson?.id) ?? 0;
   const session = system?.session,
     mode = lesson?.mode || "structure",
@@ -546,6 +549,7 @@ export function App() {
             </div>
           )}
           <div className="lesson-content">
+            {intro ? <CartIntro lesson={lesson} /> : lesson?.runtime === "browser" ? <CartLab key={lesson.id} lesson={lesson} /> : (
             <section className="lab" aria-label="交互实验">
               <div className="experiment-workspace" data-has-inspector={controlled}>
                 <div className="panel viewer-panel">
@@ -697,8 +701,9 @@ export function App() {
                 </div>
               )}
             </section>
-            {lesson && <Theory lesson={lesson} />}
-            <div className="panel independent">
+            )}
+            {lesson && !intro && <Theory lesson={lesson} />}
+            {lesson?.runtime !== "browser" && <div className="panel independent">
               <div className="panel-heading">
                 <div>
                   <p className="section-label">独立数值验证</p>
@@ -757,8 +762,9 @@ export function App() {
                   </a>
                 </>
               )}
-            </div>
+            </div>}
           </div>
+
           <footer className="lesson-footer">
             <button
               className="button"

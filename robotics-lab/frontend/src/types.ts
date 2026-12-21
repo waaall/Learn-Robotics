@@ -1,5 +1,6 @@
 // 网页课程、观测与会话协议；内部查看器端口不属于公共接口。
 export type Lesson = {
+  runtime?: "browser";
   id: string;
   experiment_id: string;
   title: string;

@@ -1,0 +1,56 @@
+/* 首课按概念串联操作区，避免固定高度遮挡公式和轨迹。 */
+.cart-intro {
+  scroll-margin-top: calc(var(--header-height) + 12px);
+}
+.cart-intro > * {
+  max-width: 850px;
+  margin-inline: auto;
+}
+.cart-intro p {
+  font-size: 15px;
+  line-height: 1.95;
+  color: #29465b;
+}
+.cart-intro > p {
+  margin-inline: auto;
+}
+.intro-stage {
+  padding: 26px 0;
+  border-top: 1px solid #cfdbe4;
+}
+.intro-stage h3 span {
+  font: 600 16px monospace;
+  color: #126b61;
+  margin-right: 10px;
+}
+.intro-stage aside {
+  border-left: 3px solid #cc732c;
+  padding: 8px 14px;
+  margin-top: 18px;
+  background: #fff6ea;
+}
+.intro-stage summary {
+  cursor: pointer;
+  color: #176f84;
+}
+.intro-stage details {
+  margin-top: 12px;
+}
+.intro-work {
+  padding: 16px;
+  background: #edf5f7;
+  border-radius: 6px;
+}
+.intro-work svg,
+.intro-replay {
+  width: 100%;
+  display: block;
+  accent-color: #126b61;
+}
+.intro-stage h4 {
+  font-size: 16px;
+  margin: 22px 0 8px;
+}
+.cart-intro .cart-scroll tbody tr:last-child td {
+  background: transparent;
+}

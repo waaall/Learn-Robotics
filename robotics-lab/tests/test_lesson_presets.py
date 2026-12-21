@@ -35,7 +35,7 @@ class LessonPresetTests(unittest.TestCase):
             items = client.get("/api/courses").json()
             for course in items:
                 for lesson in course["lessons"]:
-                    if lesson["adapter"] == "basic":
+                    if lesson["adapter"] == "basic" or lesson.get("runtime") == "browser":
                         continue
                     preset = lesson["default_settings"]
                     expected = preset.get(lesson["adapter"], preset)
@@ -70,7 +70,7 @@ class LessonPresetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             for course in courses():
                 for lesson in course["lessons"]:
-                    if lesson["adapter"] == "basic":
+                    if lesson["adapter"] == "basic" or lesson.get("runtime") == "browser":
                         continue
                     model, data = load_model(get_experiment(lesson["id"]))
                     bridge = Path(directory)/lesson["id"]

@@ -1,0 +1,80 @@
+<!-- 强化学习课程路线：从上到下按单元阅读，横向对应实验与成果。 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 774" width="940" height="774" role="img" aria-labelledby="title desc">
+<title id="title">强化学习与机器人运动控制 · 课程路线</title>
+<desc id="desc">八个单元，从小车决策、网格导航到 PPO 与连续控制，最后训练并评估 Microduck 仿真行走。</desc>
+<rect width="940" height="774" rx="18" fill="#f7fafc"/>
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<text x="28" y="47" font-size="30" fill="#162e42" font-weight="700">强化学习与机器人运动控制</text>
+<text x="736" y="46" font-size="19" fill="#456075" font-weight="600">08 单元  /  36 课时</text>
+<text x="28" y="94" font-size="17" fill="#496277" font-weight="600">学习阶段</text>
+<text x="198" y="94" font-size="17" fill="#496277" font-weight="600">课时</text>
+<text x="304" y="94" font-size="17" fill="#496277" font-weight="600">单元主题</text>
+<text x="534" y="94" font-size="17" fill="#496277" font-weight="600">实验对象</text>
+<text x="684" y="94" font-size="17" fill="#496277" font-weight="600">阶段成果</text>
+<rect x="16" y="112" width="908" height="152" rx="12" fill="#e3f4ee"/>
+<text x="28" y="194" font-size="18" fill="#126b61" font-weight="700">基础决策</text>
+<path d="M160 167v42" stroke="#8299aa" stroke-width="2"/>
+<circle cx="160" cy="148" r="19" fill="#126b61"/>
+<text x="154" y="155" font-size="20" fill="white" font-weight="700">1</text>
+<text x="198" y="155" font-size="19" fill="#126b61" font-weight="600">01–04</text>
+<text x="304" y="155" font-size="20" fill="#162e42" font-weight="600">强化学习基本原理</text>
+<text x="534" y="155" font-size="19" fill="#162e42" font-weight="400">一维小车</text>
+<text x="684" y="155" font-size="18" fill="#162e42" font-weight="400">定义任务，计算轨迹回报</text>
+<path d="M160 247v42" stroke="#8299aa" stroke-width="2"/>
+<path d="M192 188h712" stroke="#126b61" opacity=".2"/>
+<circle cx="160" cy="228" r="19" fill="#126b61"/>
+<text x="154" y="235" font-size="20" fill="white" font-weight="700">2</text>
+<text x="198" y="235" font-size="19" fill="#126b61" font-weight="600">05–09</text>
+<text x="304" y="235" font-size="20" fill="#162e42" font-weight="600">价值函数与决策</text>
+<text x="534" y="235" font-size="19" fill="#162e42" font-weight="400">网格世界</text>
+<text x="684" y="235" font-size="18" fill="#162e42" font-weight="400">从零学习导航策略</text>
+<rect x="16" y="272" width="908" height="312" rx="12" fill="#e9f1ff"/>
+<text x="28" y="434" font-size="18" fill="#25579b" font-weight="700">深度强化学习</text>
+<path d="M160 327v42" stroke="#8299aa" stroke-width="2"/>
+<circle cx="160" cy="308" r="19" fill="#25579b"/>
+<text x="154" y="315" font-size="20" fill="white" font-weight="700">3</text>
+<text x="198" y="315" font-size="19" fill="#25579b" font-weight="600">10–13</text>
+<text x="304" y="315" font-size="20" fill="#162e42" font-weight="600">神经网络与 DQN</text>
+<text x="534" y="315" font-size="19" fill="#162e42" font-weight="400">CartPole</text>
+<text x="684" y="315" font-size="18" fill="#162e42" font-weight="400">用网络估计动作价值</text>
+<path d="M160 407v42" stroke="#8299aa" stroke-width="2"/>
+<path d="M192 348h712" stroke="#25579b" opacity=".2"/>
+<circle cx="160" cy="388" r="19" fill="#25579b"/>
+<text x="154" y="395" font-size="20" fill="white" font-weight="700">4</text>
+<text x="198" y="395" font-size="19" fill="#25579b" font-weight="600">14–18</text>
+<text x="304" y="395" font-size="20" fill="#162e42" font-weight="600">策略梯度与优势估计</text>
+<text x="534" y="395" font-size="19" fill="#162e42" font-weight="400">CartPole</text>
+<text x="684" y="395" font-size="18" fill="#162e42" font-weight="400">用优势值更新动作概率</text>
+<path d="M160 487v42" stroke="#8299aa" stroke-width="2"/>
+<path d="M192 428h712" stroke="#25579b" opacity=".2"/>
+<circle cx="160" cy="468" r="19" fill="#25579b"/>
+<text x="154" y="475" font-size="20" fill="white" font-weight="700">5</text>
+<text x="198" y="475" font-size="19" fill="#25579b" font-weight="600">19–23</text>
+<text x="304" y="475" font-size="20" fill="#162e42" font-weight="600">从零实现 PPO</text>
+<text x="534" y="475" font-size="19" fill="#162e42" font-weight="400">CartPole</text>
+<text x="684" y="475" font-size="18" fill="#162e42" font-weight="400">完成采样、更新与评估</text>
+<path d="M160 567v42" stroke="#8299aa" stroke-width="2"/>
+<path d="M192 508h712" stroke="#25579b" opacity=".2"/>
+<circle cx="160" cy="548" r="19" fill="#25579b"/>
+<text x="154" y="555" font-size="20" fill="white" font-weight="700">6</text>
+<text x="198" y="555" font-size="19" fill="#25579b" font-weight="600">24–27</text>
+<text x="304" y="555" font-size="20" fill="#162e42" font-weight="600">连续动作与控制</text>
+<text x="534" y="555" font-size="19" fill="#162e42" font-weight="400">力矩单摆</text>
+<text x="684" y="555" font-size="18" fill="#162e42" font-weight="400">训练起摆与平衡策略</text>
+<rect x="16" y="592" width="908" height="152" rx="12" fill="#fff0db"/>
+<text x="28" y="674" font-size="18" fill="#914916" font-weight="700">双足运动</text>
+<path d="M160 647v42" stroke="#8299aa" stroke-width="2"/>
+<circle cx="160" cy="628" r="19" fill="#914916"/>
+<text x="154" y="635" font-size="20" fill="white" font-weight="700">7</text>
+<text x="198" y="635" font-size="19" fill="#914916" font-weight="600">28–32</text>
+<text x="304" y="635" font-size="20" fill="#162e42" font-weight="600">构建训练环境</text>
+<text x="534" y="635" font-size="19" fill="#162e42" font-weight="400">Microduck</text>
+<text x="684" y="635" font-size="18" fill="#162e42" font-weight="400">验证观测、动作与奖励</text>
+<path d="M192 668h712" stroke="#914916" opacity=".2"/>
+<circle cx="160" cy="708" r="19" fill="#914916"/>
+<text x="154" y="715" font-size="20" fill="white" font-weight="700">8</text>
+<text x="198" y="715" font-size="19" fill="#914916" font-weight="600">33–36</text>
+<text x="304" y="715" font-size="20" fill="#162e42" font-weight="600">从零训练与部署</text>
+<text x="534" y="715" font-size="19" fill="#162e42" font-weight="400">Microduck</text>
+<text x="684" y="715" font-size="18" fill="#162e42" font-weight="400">评估站立、行走与转向</text>
+</g></svg>

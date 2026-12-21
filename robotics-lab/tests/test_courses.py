@@ -18,15 +18,28 @@ from robotics_lab.physics import load_model, simulate
 class CourseTests(unittest.TestCase):
     def test_course_lessons_resolve_and_have_complete_content(self):
         items = courses()
-        self.assertEqual([len(c["lessons"]) for c in items], [7, 5, 6, 2])
+        self.assertEqual([len(c["lessons"]) for c in items], [7, 5, 6, 2, 4])
         identifiers = []
         for course in items:
             for lesson in course["lessons"]:
                 identifiers.append(lesson["id"])
-                self.assertIn(lesson["experiment_id"], catalog())
+                if lesson.get("runtime") == "browser":
+                    self.assertEqual(lesson["adapter"], "line-cart")
+                    self.assertIn(lesson["mode"], {"loop", "observation", "return", "mdp"})
+                else:
+                    self.assertIn(lesson["experiment_id"], catalog())
                 for key in ("question", "concepts", "steps", "observations", "exercise", "sources"):
                     self.assertTrue(lesson[key])
         self.assertEqual(len(set(identifiers)), len(identifiers))
+
+    def test_browser_lessons_resolve_without_mujoco_sessions(self):
+        from robotics_lab.api import create_app
+        with tempfile.TemporaryDirectory() as directory, TestClient(create_app(Path(directory))) as client:
+            for i, mode in enumerate(("loop", "observation", "return", "mdp"), start=1):
+                data = client.get(f"/api/lessons/rl-{mode}").json()
+                self.assertEqual(data["number"], i)
+                self.assertEqual(data["experiment"]["runtime"], "browser")
+                self.assertEqual(data["experiment"]["id"], data["id"])
 
     def test_lesson_and_numeric_record_api(self):
         from robotics_lab.api import create_app

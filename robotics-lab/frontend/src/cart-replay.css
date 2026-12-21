@@ -1,0 +1,68 @@
+/* 即时奖励固定显示，绿色表示已写入，橙色描边定位本次更新。 */
+.value-replay {
+  container-type: inline-size;
+}
+.replay-direction {
+  display: flex;
+  justify-content: space-between;
+  color: #126b61;
+  margin-bottom: 8px;
+}
+.replay-track {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.replay-cell {
+  display: grid;
+  text-align: center;
+  gap: 4px;
+  background: white;
+  border: 1px solid #cadce4;
+  border-radius: 5px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.replay-cell strong {
+  background: #e7edf0;
+  padding: 5px 0;
+}
+.replay-cell[data-done="true"] strong {
+  background: #126b61;
+  color: white;
+}
+.replay-cell[aria-current="step"] {
+  outline: 2px solid #c46928;
+}
+.replay-cell[aria-current="step"] small {
+  color: #92410a;
+  font-weight: 700;
+}
+.replay-end {
+  background: #fff3df;
+}
+@container (max-width: 620px) {
+  .replay-direction {
+    font-size: 0;
+  }
+  .replay-direction b::before {
+    font-size: 14px;
+    content: "小车运动 ↓";
+  }
+  .replay-direction b + b::before {
+    content: "↑ 价值更新";
+  }
+  .replay-track {
+    grid-auto-flow: row;
+    grid-auto-columns: 100%;
+    gap: 3px;
+  }
+  .replay-cell {
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    gap: 1px;
+    padding: 1px 0;
+    font-size: clamp(11px, 3.4cqw, 14px);
+  }
+}

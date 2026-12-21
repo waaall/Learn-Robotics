@@ -1,0 +1,114 @@
+/* 实验台沿用平台色板，轨道与概率条共用进度色。 */
+.cart-lab {
+  padding: clamp(14px, 2vw, 26px);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cart-lab h3 {
+  font-size: 18px;
+  margin: 0;
+}
+.cart-lab p {
+  margin: 8px 0 16px;
+  color: #476079;
+}
+.cart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px;
+  border-top: 1px solid #dce4ea;
+  padding-top: 16px;
+}
+.cart-rail {
+  display: block;
+  width: 100%;
+  background: #edf5f7;
+  border-radius: 6px;
+  margin: 12px 0;
+}
+.cart-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 10px 0;
+}
+.cart-tools select {
+  background: white;
+  color: inherit;
+  padding: 6px;
+  border: 1px solid #adc6d6;
+  border-radius: 4px;
+}
+.cart-lab [aria-pressed="true"] {
+  border-color: #138376;
+  background: #e0f2ee;
+  color: #126b61;
+}
+.cart-route {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0 0 12px;
+  gap: 8px;
+}
+.cart-slider {
+  display: block;
+  margin-bottom: 16px;
+}
+.cart-slider b {
+  float: right;
+}
+.cart-slider input {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  accent-color: #126b61;
+}
+.cart-meter {
+  height: 7px;
+  background: #dce4ea;
+  position: relative;
+  margin: 6px 2px 12px;
+}
+.cart-meter span {
+  display: block;
+  background: #138376;
+  height: 100%;
+}
+.cart-meter i {
+  position: absolute;
+  top: -3px;
+  height: 13px;
+  border-left: 3px solid #df802e;
+}
+.cart-records a {
+  margin-left: auto;
+  color: #176f84;
+}
+.cart-scroll {
+  overflow: auto;
+}
+.cart-scroll table {
+  width: 100%;
+  white-space: nowrap;
+  border-collapse: collapse;
+  text-align: right;
+}
+.cart-scroll :is(td, th) {
+  padding: 6px 10px;
+  border-bottom: 1px solid #dce4ea;
+  text-align: right;
+}
+.cart-scroll th {
+  color: #476079;
+}
+.cart-scroll tr:last-child td {
+  background: #e0f2ee;
+}
+@media (max-width: 960px) {
+  .cart-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

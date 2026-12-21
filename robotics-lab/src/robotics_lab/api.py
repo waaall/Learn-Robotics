@@ -74,6 +74,8 @@ def create_app(runtime: Path | None = None, *, settings: Settings | None = None)
     def lesson(identifier: str):
         try:
             result = get_lesson(identifier)
+            if result.get("runtime") == "browser":
+                return {**result, "experiment": {"id": result["experiment_id"], "adapter": result["adapter"], "runtime": "browser"}}
             result["experiment"] = get_experiment(result["experiment_id"]).public()
             return result
         except ValueError as error:

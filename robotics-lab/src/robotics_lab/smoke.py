@@ -35,6 +35,10 @@ def check_service(base: str) -> dict:
     catalog = {item["id"]: item for item in experiments}
     for course in courses:
         for lesson in course["lessons"]:
+            if lesson.get("runtime") == "browser":
+                detail = request("/api/lessons/" + lesson["id"])
+                assert detail["experiment"]["runtime"] == "browser"
+                continue
             assert lesson["experiment_id"] in catalog, lesson
 
     # 从实际目录选择每种适配器的代表实验，并覆盖所有基础物理场景。

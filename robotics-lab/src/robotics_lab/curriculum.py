@@ -90,6 +90,7 @@ PANDA_LESSONS = [
 
 
 def courses():
+    from .rl_curriculum import unit_one
     from .catalog import catalog
     from .humanoid_curriculum import HUMANOID_LESSONS
     experiments = catalog()
@@ -130,7 +131,7 @@ def courses():
              "lessons": microduck_lessons},
             {"id": "physics-basics", "title": "基础物理实验", "subtitle": "动力学与接触的基本现象",
              "robot": "基础机构", "level": "基础", "description": "通过单摆与落球建立运动、能量和接触的观察方法。",
-             "lessons": physics_lessons}]
+             "lessons": physics_lessons}, unit_one()]
 
 
 def get_lesson(identifier):
