@@ -11,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage", "network"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -24,7 +24,13 @@ async function openKnee() {
   const doc = app.dom.window.document;
   const query = selector => doc.querySelector(selector);
   const toggle = selector => app.flush(() => query(selector).click());
-  return { ...app, query, toggle, content: () => query(".kn-lab").textContent };
+  async function until(label) {
+    for (let i = 0; i < 100 && !app.button(label); i++) {
+      await act(() => new Promise(resolve => setTimeout(resolve, 10)));
+    }
+    assert.ok(app.button(label));
+  }
+  return { ...app, query, toggle, until, content: () => query(".kn-lab").textContent };
 }
 
 test("膝关节实验无需会话，按决策步同步播放，课程进度与旧小车分开", async () => {
@@ -79,13 +85,7 @@ test("从第 04 课进入第 05 课后读取冻结记录，切换分箱不重新
 
 test("第 06 课浏览器训练、检查点回看与推理输入对照相互独立", async () => {
   const app = await openKnee();
-  const { click, query, toggle } = app;
-  async function until(label) {
-    for (let i = 0; i < 100 && !app.button(label); i++) {
-      await act(() => new Promise(resolve => setTimeout(resolve, 10)));
-    }
-    assert.ok(app.button(label));
-  }
+  const { click, query, toggle, until } = app;
   try {
     for (let i = 0; i < 4; i++) await click("下一课");
     await until("第 89 步");
@@ -105,6 +105,31 @@ test("第 06 课浏览器训练、检查点回看与推理输入对照相互独�
     await until("第 11 轮");
     await click("重置网络");
     assert.equal(row(), before);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 07 课可回看首轮梯度，续训不覆盖批次记录", async () => {
+  const app = await openKnee();
+  const { click, query, until } = app;
+  try {
+    for (let i = 0; i < 5; i++) await click("下一课");
+    await until("首次过零");
+    const at = () => query("input[aria-label=检查第几次更新]").value;
+    assert.equal(at(), "8");
+    await click("首次过零");
+    assert.equal(at(), "13");
+    await click("最后一批");
+    const report = () => query(".kn-analysis:has(.grad-plot)").textContent;
+    const saved = report();
+    assert.match(saved, /-1.172993/);
+    await click("继续训练至第 10 轮");
+    assert.match(query("table[aria-label=反传训练与闭环评估]").textContent, /5\/8/);
+    assert.equal(report(), saved);
+    await click("样本 1 所在批次");
+    assert.equal(at(), "8");
     assert.equal(app.lab.sessionsCreated, 0);
   } finally {
     await app.close();

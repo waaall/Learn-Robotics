@@ -1,0 +1,18 @@
+/* 单项损失图与逐批残差图使用相同色标；橙色表示当前选择或指定批次。 */
+.grad-pair { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); align-items: center; gap: 20px; }
+.grad-controls { display: grid; gap: 12px; min-width: 0; }
+.grad-curve, .grad-plot svg { width: 100%; display: block; margin: auto; }
+.grad-curve { max-width: 465px; }
+.grad-plot { overflow-x: auto; }
+.grad-plot svg { min-width: 560px; max-width: 930px; cursor: crosshair; }
+.grad-curve text, .grad-plot text { fill: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+.grad-chain { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+.grad-chain > div { display: grid; gap: 5px; padding: 14px; border-radius: 5px; background: var(--wash); }
+.grad-chain b { font: 600 16px ui-monospace, Menlo, monospace; }
+.grad-chain span:nth-of-type(2) { border-top: 1px solid var(--line); padding-top: 9px; margin-top: 4px; color: var(--a); }
+@container bench (max-width: 760px) {
+  .grad-pair { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .grad-chain { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+  .grad-chain > div { padding: 10px; }
+  .grad-chain b { font-size: 14px; }
+}

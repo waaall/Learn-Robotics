@@ -1,4 +1,4 @@
-// 第 05、06 课共用的默认策略复现过程。分批推进，离开课时时取消后续任务。
+// 第 05–07 课共用的默认策略复现过程。分批推进，离开课时时取消后续任务。
 import { useEffect, useState } from "react";
 import type { Source } from "./coverage";
 import { weights } from "./model";

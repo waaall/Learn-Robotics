@@ -4,6 +4,7 @@ import { Rewards } from "./Rewards";
 import { Learning } from "./Learning";
 import { useState } from "react";
 import { NetworkLab } from "./NetworkLab";
+import { BackpropLab } from "./BackpropLab";
 import { Coverage } from "./CoverageLab";
 import type { Source } from "./coverage";
 import type { Score } from "./Controls";
@@ -22,5 +23,6 @@ export function KneeLab({ mode, score, setScore }: {
     {mode === "mdp" && <Learning score={score} publish={setSource} />}
     {mode === "coverage" && <Coverage source={source} />}
     {mode === "network" && <NetworkLab />}
+    {mode === "backprop" && <BackpropLab />}
   </section>;
 }

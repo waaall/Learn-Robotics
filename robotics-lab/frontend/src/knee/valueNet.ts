@@ -14,6 +14,18 @@ export function best(values: ArrayLike<number>) {
 }
 
 const inputs = 3, outputs = torques.length;
+export const adam = { b1: 0.9, b2: 0.999, eps: 1e-8 };
+
+// 单项诊断与九档训练共用同一套参数位置。每个单元的偏置排在权重之前。
+export function parameterIndex(net: ValueNet, action: number, unit: number) {
+  const c = net.hiddenSize + action * (net.width + 1);
+  const b = unit * (inputs + 1);
+  return { c, v: c + 1 + unit, b, w: b + 1 };
+}
+
+type BatchRecord = {
+  rows: Sample[]; gradient: Float64Array; first: Float64Array; second: Float64Array;
+};
 // 缩放仅改变不同状态在损失中的相对权重；验证 RMSE 始终使用原始回报。
 function residualScale(target: number[], weighted: boolean) {
   return weighted ? 1 + Math.abs(target.reduce((a, b) => a + b, 0) / outputs) : 1;
@@ -77,8 +89,9 @@ export class ValueNet {
     return { bias: this.params[i], weights, terms: h.map((v, j) => v * weights[j]) };
   }
 
-  // 对所有有独立仿真标签的动作求平均，未激活的隐藏单元不传递梯度。
-  gradient(rows: Sample[]) {
+  // 默认对九档取均值。指定一档时，只对该列计算损失，不再除以总档数。
+  gradient(rows: Sample[], selected?: number) {
+    const count = selected === undefined ? outputs : 1;
     this.grad.fill(0);
     const dh = new Float64Array(this.width);
     for (const row of rows) {
@@ -87,8 +100,9 @@ export class ValueNet {
       const scale = residualScale(row.target, this.options.weighted);
       dh.fill(0);
       for (let a = 0; a < outputs; a++) {
+        if (selected !== undefined && a !== selected) continue;
         const i = this.hiddenSize + a * (this.width + 1);
-        const error = (scores[a] - row.target[a]) / (rows.length * outputs * scale ** 2);
+        const error = (scores[a] - row.target[a]) / (rows.length * count * scale ** 2);
         this.grad[i] += error;
         for (let j = 0; j < this.width; j++) {
           this.grad[i+j+1] += error * h[j];
@@ -107,24 +121,29 @@ export class ValueNet {
   // Adam：每个小批次更新一遍一阶、二阶矩及全部可训练参数。
   private update(rows: Sample[]) {
     const g = this.gradient(rows);
-    const b1 = 0.9, b2 = 0.999;
+    const { b1, b2, eps } = adam;
     this.updates++;
     const rate = this.options.lr / (1 - b1 ** this.updates);
     const correction = 1 / (1 - b2 ** this.updates);
     for (let i = 0; i < g.length; i++) {
       this.first[i] = b1 * this.first[i] + (1 - b1) * g[i];
       this.second[i] = b2 * this.second[i] + (1 - b2) * g[i] ** 2;
-      this.params[i] -= rate * this.first[i] / (Math.sqrt(this.second[i] * correction) + 1e-8);
+      this.params[i] -= rate * this.first[i] / (Math.sqrt(this.second[i] * correction) + eps);
     }
   }
 
-  epoch(train: Sample[]) {
+  epoch(train: Sample[], inspect?: (record: BatchRecord) => void) {
     const order = train.slice();
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(this.draw() * (i + 1));
       [order[i], order[j]] = [order[j], order[i]];
     }
-    for (let i = 0; i < order.length; i += this.options.batch) this.update(order.slice(i, i + this.options.batch));
+    for (let i = 0; i < order.length; i += this.options.batch) {
+      const rows = order.slice(i, i + this.options.batch);
+      this.update(rows);
+      // 保存当次使用的梯度与更新后的矩，后续训练不得覆盖已记录的数组。
+      inspect?.({ rows, gradient: this.grad.slice(), first: this.first.slice(), second: this.second.slice() });
+    }
     this.epochs++;
   }
 
