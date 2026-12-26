@@ -1,0 +1,29 @@
+/* 分箱实验沿用关节记录台的网格和色板；箱号轴与实际物理范围分别标注。 */
+.bin-stage { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 24%, 340px); }
+.bin-maps { min-width: 0; display: grid; gap: 14px; padding: 20px 24px; }
+.bin-pair { display: grid; gap: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bin-map { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.bin-map svg { width: 100%; display: block; margin: 4px auto; max-width: 520px; }
+.bin-map svg text { font-size: 11px; fill: #4c657a; }
+.bin-map svg rect:hover { cursor: pointer; stroke: #243e54; }
+.bin-map svg:focus-visible { outline: 2px solid #5083ad; outline-offset: 2px; }
+.bin-map strong { font: 600 17px ui-monospace, Menlo, monospace; }
+.bin-map .kn-link { align-self: flex-start; }
+.bin-key, .bin-key span { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.bin-key, .bin-maps > .kn-row { font-size: 12px; color: var(--muted); }
+.bin-key i { width: 13px; height: 13px; display: inline-block; margin-left: 6px; border: 1px solid #36547222; }
+.bin-source p, .bin-sample small { color: var(--muted); font-size: 12px; }
+.bin-source .kn-switch button, .kn-head .kn-switch button { padding: 6px 13px; white-space: nowrap; }
+.bin-sample { border-left: 3px solid #ed832d; padding: 2px 12px; }
+.bin-sample + .bin-sample { border-color: #784cab; }
+.bin-sample p { margin-top: 3px; }
+.bin-stage .button[aria-pressed=true] { background: #e0f1ee; color: var(--a); border-color: #88bab6; }
+@container bench (max-width: 980px) {
+  .bin-stage { grid-template-columns: minmax(0, 1fr); }
+}
+@container bench (max-width: 655px) {
+  .bin-maps { padding: 14px; }
+  .bin-pair { grid-template-columns: minmax(0, 1fr); }
+  .bin-source .kn-switch, .kn-head .kn-switch { width: 100%; }
+  .bin-source .kn-switch button, .kn-head .kn-switch button { padding-inline: 2px; white-space: normal; }
+}

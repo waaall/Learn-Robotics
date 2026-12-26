@@ -1,6 +1,7 @@
 // 膝关节表格 Q-learning：采样、单格更新、冻结评估分开，训练不调用 PD。
-import { initial, knee, metrics, pd, returns, rollout, step, torqueIndex, torques, weights,
+import { initial, metrics, pd, returns, rollout, step, torques, weights,
   type Frame, type Policy, type State, type Weights } from "./model";
+import { capacity, offset, original, type Grid } from "./bins";
 
 export const defaults = { alpha: 0.3, epsilon: 0.08, gamma: 0.92, seed: 42 };
 export const resetRange = { maxAngle: 0.9, maxSpeed: 1 };
@@ -11,25 +12,7 @@ export const continuous = pd(pdGains.kp, pdGains.kd);
 export const cases = [initial(), initial(0.2, 1), initial(0.2, -1), initial(0.4, 0.5),
   initial(0.4, -0.5), initial(0.6, 1), initial(0.75, -1), initial(0.85)];
 
-// 沿角度与速度两轴在目标附近加密。区间外侧仍分正负，最中心区间包含零。
-export const angleBins = [0.025, 0.055, 0.10, 0.17, 0.25, 0.35, 0.48, 0.60];
-export const speedBins = [0.1, 0.35, 0.7, 1.2, 2, 3.5];
 const actions = torques.length;
-const cells = (angleBins.length * 2 + 1) * (speedBins.length * 2 + 1) * actions ** 2;
-
-function bin(value: number, edges: number[]) {
-  let i = 0;
-  while (i < edges.length && Math.abs(value) > edges[i]) i++;
-  return value < 0 ? edges.length - i : edges.length + i;
-}
-
-// 目标角固定；上一档力矩影响动作变化代价，因此也必须进入状态索引。
-function offset(s: State) {
-  const q = bin(s.q - knee.goal, angleBins);
-  const dq = bin(s.dq, speedBins);
-  const previous = torqueIndex(s.prev);
-  return ((q * (speedBins.length * 2 + 1) + dq) * actions + previous) * actions;
-}
 
 // 训练与评估独立使用可复现的伪随机序列，重复查看曲线不会改变后续训练。
 function random(seed: number) {
@@ -67,8 +50,8 @@ export type Update = {
 };
 
 export class Trainer {
-  private q = new Float64Array(cells);
-  private counts = new Uint32Array(cells);
+  private q: Float64Array;
+  private counts: Uint32Array;
   private draw: () => number;
   private config: typeof defaults;
   private w: Weights;
@@ -78,24 +61,33 @@ export class Trainer {
   updates = 0;
   last: Update | null = null;
 
-  constructor(options = defaults, w = weights) {
+  constructor(options = defaults, w = weights, readonly grid: Grid = original) {
+    const cells = capacity(grid);
+    this.q = new Float64Array(cells);
+    this.counts = new Uint32Array(cells);
     this.config = { ...options };
     this.w = { ...w };
     this.draw = random(options.seed);
   }
 
   values(s: State) {
-    const start = offset(s);
+    const start = offset(s, this.grid);
     return Array.from(this.q.subarray(start, start + actions));
   }
 
   visits(s: State) {
-    const start = offset(s);
+    const start = offset(s, this.grid);
     return Array.from(this.counts.subarray(start, start + actions));
   }
 
+  // 统计每一个状态与当前动作的组合，包含未访问单元。
+  coverage() {
+    const seen = this.counts.reduce((n, v) => n + Number(v > 0), 0);
+    return { seen, capacity: this.counts.length, ratio: seen / this.counts.length };
+  }
+
   learn(): Update {
-    const from = offset(this.state);
+    const from = offset(this.state, this.grid);
     const { alpha, epsilon, gamma } = this.config;
     const explore = this.draw() < epsilon;
     const action = explore ? Math.floor(this.draw() * actions) : greedy(this.q, from, this.draw);
@@ -104,7 +96,7 @@ export class Trainer {
     // 仅越界时后继价值为零；采样时间截断需使用重置前的末状态。
     let future = 0;
     if (!frame.terminated) {
-      const to = offset(frame.after);
+      const to = offset(frame.after, this.grid);
       future = this.q[to];
       for (let i = 1; i < actions; i++) future = Math.max(future, this.q[to + i]);
     }
@@ -139,7 +131,7 @@ export class Trainer {
     return (s, index) => {
       // 每条回放从同一并列判定序列开始，评估组顺序不会影响单条轨迹。
       if (index === 0) draw = random(seed);
-      return torques[greedy(snapshot, offset(s), draw)];
+      return torques[greedy(snapshot, offset(s, this.grid), draw)];
     };
   }
 }

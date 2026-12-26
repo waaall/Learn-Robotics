@@ -7,6 +7,7 @@ import { baseline, cases, continuous, defaults, evaluate, pdGains, Trainer } fro
 import { Recorder } from "./Recorder";
 import { UpdatePanel } from "./UpdatePanel";
 import { SettleMap } from "./SettleMap";
+import type { Source } from "./coverage";
 
 const before = new Trainer().policy();
 const baselines = [
@@ -90,7 +91,7 @@ function Assessment({ trainer, score, disturbance, start, references }: {
 }
 
 type Params = typeof defaults;
-export function Learning({ score }: { score: Score }) {
+export function Learning({ score, publish }: { score: Score; publish: (s: Source | null) => void }) {
   const [options, setOptions] = useState(defaults);
   const [usePrevious, setPrevious] = useState(false);
   const w = usePrevious ? score.w : weights;
@@ -144,6 +145,9 @@ export function Learning({ score }: { score: Score }) {
 
   const reference = references[ref];
   const version = trainer.updates;
+  useEffect(() => {
+    publish(version ? { trainer, w, disturbance, options } : null);
+  }, [publish, trainer, w, disturbance, options, version]);
   // 评估策略按快照版本重建，课程页面的后台状态轮询不触发重新训练。
   const records = useMemo(() => {
     const policy = trainer.policy();
@@ -201,7 +205,7 @@ export function Learning({ score }: { score: Score }) {
       <label><input type="checkbox" checked={disturbance} onChange={e => setDisturbance(e.target.checked)} />
         {fmt(pulse.start * period, 2)} s 施加 {pulse.torque} N·m，持续 {Math.round(pulse.steps * period * 1000)} ms</label>
     </div>
-    <p className="kn-note">切换课时后清空训练记录。回放不更新 Q 表。</p>
+    <p className="kn-note">下一课可分析当前 Q 表。重新进入本课从零训练，回放不更新 Q 表。</p>
   </>;
 
   const report = <>

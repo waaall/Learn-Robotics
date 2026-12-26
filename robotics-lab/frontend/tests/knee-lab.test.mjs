@@ -10,7 +10,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -45,6 +45,31 @@ test("膝关节实验无需会话，按决策步同步播放，课程进度与�
     assert.match(content(), /1 ms × 20/);
     await click("切换至力矩曲线");
     assert.match(content(), /切换至角速度曲线/);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("从第 04 课进入第 05 课后读取冻结记录，切换分箱不重新训练", async () => {
+  const app = await openKnee();
+  const { click, query, content } = app;
+  try {
+    await click("下一课");
+    await click("下一课");
+    await click("学习 1 步");
+    await click("下一课");
+    assert.match(query(".bin-source").textContent, /1 次更新/);
+    assert.equal(query(".bin-maps").querySelectorAll(".bin-map").length, 2);
+    const records = query(".bin-maps > .kn-row").textContent;
+    const original = query(".bin-map").textContent;
+    await click("全域加密");
+    assert.equal(query(".bin-maps > .kn-row").textContent, records);
+    assert.equal(query(".bin-map").textContent, original);
+    assert.match(content(), /33 × 25 箱/);
+    await click("从零对照训练");
+    await click("停止重训");
+    assert.match(content(), /已停止/);
     assert.equal(app.lab.sessionsCreated, 0);
   } finally {
     await app.close();

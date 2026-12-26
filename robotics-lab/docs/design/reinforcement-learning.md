@@ -4,7 +4,7 @@
 
 [返回 Robotics Lab](../../README.md) · [第 01–04 课](rl-foundations.md) · [G1 训练参数实读](rl-practice.md)
 
-> **实施进度**：保留[第 01 课](http://localhost:18320/#rl-loop)现有内容。第 02–04 课已实现[膝关节动力学](http://localhost:18320/#rl-observation)、[固定轨迹重计分](http://localhost:18320/#rl-return)和[表格 Q-learning](http://localhost:18320/#rl-mdp)。[验证记录](../validation/rl-knee.md)列出浏览器模型的训练结果与局限。第 05–36 课为规划，尚未训练人形整机或验证实机。
+> **实施进度**：保留[第 01 课](http://localhost:18320/#rl-loop)现有内容。第 02–04 课已实现[膝关节动力学](http://localhost:18320/#rl-observation)、[固定轨迹重计分](http://localhost:18320/#rl-return)和[表格 Q-learning](http://localhost:18320/#rl-mdp)。[第 05 课](http://localhost:18320/#rl-coverage)使用第 04 课的记录分析分箱，并独立重训四种方案。参见[单关节训练记录](../validation/rl-knee.md)与[分箱对照记录](../validation/rl-coverage.md)。第 06–36 课为规划，尚未训练人形整机或验证实机。
 
 ## 从关节跟踪误差到整机运动质量
 

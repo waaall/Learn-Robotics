@@ -21,7 +21,7 @@ from robotics_lab.physics import load_model, simulate
 class CourseTests(unittest.TestCase):
     def test_course_lessons_resolve_and_have_complete_content(self):
         items = courses()
-        self.assertEqual([len(c["lessons"]) for c in items], [7, 5, 6, 2, 4])
+        self.assertEqual([len(c["lessons"]) for c in items], [7, 5, 6, 2, 5])
         identifiers = []
         for course in items:
             for lesson in course["lessons"]:
@@ -29,7 +29,7 @@ class CourseTests(unittest.TestCase):
                 if lesson.get("runtime") == "browser":
                     adapter = "line-cart" if lesson["mode"] == "loop" else "knee-joint"
                     self.assertEqual(lesson["adapter"], adapter)
-                    self.assertIn(lesson["mode"], {"loop", "observation", "return", "mdp"})
+                    self.assertIn(lesson["mode"], {"loop", "observation", "return", "mdp", "coverage"})
                 else:
                     self.assertIn(lesson["experiment_id"], catalog())
                 for key in ("question", "concepts", "steps", "observations", "exercise", "sources"):
@@ -41,7 +41,7 @@ class CourseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, TestClient(create_app(Path(directory))) as client:
             # 保留既有课时链接，目录与详情必须使用相同的实验适配器。
             course = next(c for c in client.get("/api/courses").json() if c["id"] == "reinforcement-learning")
-            for i, mode in enumerate(("loop", "observation", "return", "mdp"), start=1):
+            for i, mode in enumerate(("loop", "observation", "return", "mdp", "coverage"), start=1):
                 data = client.get(f"/api/lessons/rl-{mode}").json()
                 self.assertEqual(data["number"], i)
                 self.assertEqual(data["id"], course["lessons"][i - 1]["id"])
@@ -51,7 +51,7 @@ class CourseTests(unittest.TestCase):
 
     def test_knee_examples_link_to_concepts(self):
         self.assertNotIn("examples", get_lesson("rl-loop"))
-        for mode in ("observation", "return", "mdp"):
+        for mode in ("observation", "return", "mdp", "coverage"):
             with self.subTest(mode=mode):
                 lesson = get_lesson(f"rl-{mode}")
                 self.assertEqual(lesson["adapter"], "knee-joint")

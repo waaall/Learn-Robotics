@@ -1,7 +1,8 @@
 // 第 04 课的训练记录独立于冻结评估，避免用回放动作解释探索样本。
 import { fmt } from "./Controls";
 import { initial, knee, torques, type State } from "./model";
-import { angleBins, defaults, resetRange, speedBins, Trainer } from "./training";
+import { defaults, resetRange, Trainer } from "./training";
+import { angleBins, speedBins } from "./bins";
 
 function stateText(state: State) {
   return `q = ${fmt(state.q, 4)} rad，角速度 = ${fmt(state.dq, 4)} rad/s，上一力矩 = ${state.prev} N·m`;

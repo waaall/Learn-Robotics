@@ -560,7 +560,7 @@ export function App() {
           )}
           <div className="lesson-content">
             {intro ? <CartIntro lesson={lesson} /> : lesson?.adapter === "knee-joint" ? (
-              <KneeLab key={lesson.id} mode={mode} score={score} setScore={setScore} />
+              <KneeLab mode={mode} score={score} setScore={setScore} />
             ) : lesson?.runtime === "browser" ? <CartLab key={lesson.id} lesson={lesson} /> : (
             <section className="lab" aria-label="交互实验">
               <div className="experiment-workspace" data-has-inspector={controlled}>

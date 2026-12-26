@@ -1,4 +1,4 @@
-// 三个膝关节实验共用的物理量、参数输入与观测格式。
+// 膝关节实验共用的物理量、参数输入与观测格式。
 import { knee, period, type Weights } from "./model";
 
 export const degrees = (q: number) => q * 180 / Math.PI;
