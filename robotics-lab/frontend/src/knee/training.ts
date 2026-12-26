@@ -15,7 +15,7 @@ export const cases = [initial(), initial(0.2, 1), initial(0.2, -1), initial(0.4,
 const actions = torques.length;
 
 // 训练与评估独立使用可复现的伪随机序列，重复查看曲线不会改变后续训练。
-function random(seed: number) {
+export function random(seed: number) {
   let state = seed >>> 0;
   return () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;

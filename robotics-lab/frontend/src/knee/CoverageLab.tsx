@@ -1,11 +1,12 @@
 // 第 05 课：第 04 课的评估轨迹只读；独立进入时在浏览器按原配置复现案例。
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { coarse, grids, original, offset } from "./bins";
 import { address, BinMap, Legend } from "./BinMap";
 import { fmt } from "./Controls";
 import { cellOf, contrast, exampleCase, project, replay, type Source } from "./coverage";
-import { knee, metrics, torques, weights, type Frame } from "./model";
-import { cases, defaults, Trainer } from "./training";
+import { knee, metrics, torques, type Frame } from "./model";
+import { cases } from "./training";
+import { referenceEpisodes, useReference } from "./useReference";
 import { GridExperiment } from "./GridExperiment";
 import "./coverage.css";
 
@@ -98,32 +99,12 @@ function Samples({ source, records }: { source: Source; records: Frame[][] }) {
   </>;
 }
 
-const checkpoints = [5000, 10000];
+const checkpoints = [5000, referenceEpisodes];
 export function Coverage({ source }: { source: Source | null }) {
   const [count, setCount] = useState(source ? 0 : checkpoints[1]);
-  const [generated, setGenerated] = useState<Source | null>(null);
-  const [progress, setProgress] = useState(0);
-  useEffect(() => {
-    if (!count) return;
-    const trainer = new Trainer();
-    let timer: ReturnType<typeof setTimeout>;
-    const run = () => {
-      trainer.train(Math.min(500, count - trainer.episodes));
-      setProgress(trainer.episodes);
-      if (trainer.episodes === count) setGenerated({ trainer, options: defaults, w: weights, disturbance: false });
-      else timer = setTimeout(run, 0);
-    };
-    timer = setTimeout(run, 0);
-    return () => clearTimeout(timer);
-  }, [count]);
+  const { generated, progress } = useReference(count);
   const active = count ? generated : source;
   const records = useMemo(() => active && replay(active), [active]);
-  function choose(next: number) {
-    if (next === count) return;
-    setGenerated(null);
-    setProgress(0);
-    setCount(next);
-  }
   return <>
     <section className="panel kn-head bin-source">
       <div>
@@ -133,8 +114,8 @@ export function Coverage({ source }: { source: Source | null }) {
           : <p role="status">正在从零复现第 04 课：{progress} / {count} 回合</p>}
       </div>
       <div className="kn-switch">
-        {source && <button aria-pressed={!count} onClick={() => choose(0)}>上一课记录</button>}
-        {checkpoints.map(n => <button key={n} aria-pressed={count === n} onClick={() => choose(n)}>默认 {n} 回合</button>)}
+        {source && <button aria-pressed={!count} onClick={() => setCount(0)}>上一课记录</button>}
+        {checkpoints.map(n => <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>默认 {n} 回合</button>)}
       </div>
     </section>
     {active && records && <Samples key={count} source={active} records={records} />}

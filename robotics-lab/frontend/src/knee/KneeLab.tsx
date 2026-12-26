@@ -3,6 +3,7 @@ import { Dynamics } from "./Dynamics";
 import { Rewards } from "./Rewards";
 import { Learning } from "./Learning";
 import { useState } from "react";
+import { NetworkLab } from "./NetworkLab";
 import { Coverage } from "./CoverageLab";
 import type { Source } from "./coverage";
 import type { Score } from "./Controls";
@@ -20,5 +21,6 @@ export function KneeLab({ mode, score, setScore }: {
     {mode === "return" && <Rewards score={score} setScore={setScore} />}
     {mode === "mdp" && <Learning score={score} publish={setSource} />}
     {mode === "coverage" && <Coverage source={source} />}
+    {mode === "network" && <NetworkLab />}
   </section>;
 }

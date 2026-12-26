@@ -1,6 +1,7 @@
 // 在真实应用内检查课程导航、同帧观测、轨迹重计分与冻结策略训练。
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { mountApp, MockLab } from "./helpers/app-harness.mjs";
 import { loadFrontendModule } from "./helpers/frontend-module.mjs";
 
@@ -10,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -70,6 +71,40 @@ test("从第 04 课进入第 05 课后读取冻结记录，切换分箱不重新
     await click("从零对照训练");
     await click("停止重训");
     assert.match(content(), /已停止/);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 06 课浏览器训练、检查点回看与推理输入对照相互独立", async () => {
+  const app = await openKnee();
+  const { click, query, toggle } = app;
+  async function until(label) {
+    for (let i = 0; i < 100 && !app.button(label); i++) {
+      await act(() => new Promise(resolve => setTimeout(resolve, 10)));
+    }
+    assert.ok(app.button(label));
+  }
+  try {
+    for (let i = 0; i < 4; i++) await click("下一课");
+    await until("第 89 步");
+    await click("第 89 步");
+    const row = () => query("table[aria-label=各档估值与仿真回报] tbody tr").textContent;
+    const before = row();
+    await click("训练 10 轮");
+    await until("第 10 轮");
+    assert.notEqual(row(), before);
+    assert.match(query(".kn-costs").textContent, /62.5%/);
+    await toggle(".kn-analysis .kn-row:has(h4) input[type=checkbox]");
+    assert.match(query(".kn-costs").textContent, /12.5%/);
+    await toggle(".kn-analysis .kn-row:has(h4) input[type=checkbox]");
+    await click("第 0 轮");
+    assert.equal(row(), before);
+    await click("训练 1 轮");
+    await until("第 11 轮");
+    await click("重置网络");
+    assert.equal(row(), before);
     assert.equal(app.lab.sessionsCreated, 0);
   } finally {
     await app.close();
