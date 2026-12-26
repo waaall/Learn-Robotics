@@ -136,9 +136,10 @@ export class Trainer {
   }
 }
 
-export function evaluate(policy: Policy, disturbance = false, w: Weights = weights, gamma = defaults.gamma) {
+export function evaluate(policy: Policy, disturbance = false, w: Weights = weights, gamma = defaults.gamma,
+  starts: State[] = cases) {
   let rmse = 0, settled = 0, failed = 0, meanReturn = 0;
-  for (const start of cases) {
+  for (const start of starts) {
     const frames = rollout(policy, start, w, disturbance);
     const result = metrics(frames);
     meanReturn += returns(frames, gamma)[0];
@@ -146,6 +147,6 @@ export function evaluate(policy: Policy, disturbance = false, w: Weights = weigh
     settled += Number(result.settled);
     failed += Number(result.failed);
   }
-  const n = cases.length;
+  const n = starts.length;
   return { rmse: rmse / n, settled: settled / n, failed: failed / n, meanReturn: meanReturn / n };
 }

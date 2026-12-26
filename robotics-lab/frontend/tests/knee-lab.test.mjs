@@ -11,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -25,10 +25,10 @@ async function openKnee() {
   const query = selector => doc.querySelector(selector);
   const toggle = selector => app.flush(() => query(selector).click());
   async function until(label) {
-    for (let i = 0; i < 100 && !app.button(label); i++) {
+    for (let i = 0; i < 100 && !app.button(label)?.matches(":enabled"); i++) {
       await act(() => new Promise(resolve => setTimeout(resolve, 10)));
     }
-    assert.ok(app.button(label));
+    assert.ok(app.button(label)?.matches(":enabled"));
   }
   return { ...app, query, toggle, until, content: () => query(".kn-lab").textContent };
 }
@@ -131,6 +131,31 @@ test("第 07 课可回看首轮梯度，续训不覆盖批次记录", async () =
     await click("样本 1 所在批次");
     assert.equal(at(), "8");
     assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 08 课从空池训练，重置后仍能回放保留的 DQN", async () => {
+  const app = await openKnee();
+  const { click, query, until, content } = app;
+  try {
+    for (let i=0; i<6; i++) await click("下一课");
+    assert.match(content(), /到首次更新/);
+    await click("到首次更新");
+    await until("最近抽样首条");
+    assert.match(query(".kn-math").textContent, /0.37879/);
+    await click("最近越界");
+    assert.match(query(".kn-math").textContent, /越界，无后继项/);
+    await click("到下次同步");
+    await until("定位最近同步");
+    assert.match(query("table[aria-label=固定样本同步对照]").textContent, /17.21111/);
+    await click("保留所选策略作对照");
+    await click("重置训练");
+    assert.match(content(), /已保留：910 步/);
+    assert.equal(query(".dq-config").disabled,false);
+    assert.equal(query("table[aria-label=固定样本同步对照]"),null);
+    assert.equal(app.lab.sessionsCreated,0);
   } finally {
     await app.close();
   }

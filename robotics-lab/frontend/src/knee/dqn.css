@@ -1,0 +1,27 @@
+/* 训练配置与单条真实转移。窄屏按采样顺序排列。 */
+.dq-config {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.dq-config label { display: grid; gap: 6px; align-content: end; color: var(--muted); }
+.dq-flow { display: grid; grid-template-columns: 1.25fr 1fr 1.25fr; gap: 2px; }
+.dq-flow > div { display: grid; gap: 7px; padding: 14px; background: var(--wash); line-height: 1.7; }
+.dq-flow b { color: var(--a); }
+.dq-flow > div:nth-child(2) { background: #fef2e6; }
+.dq-flow > div:nth-child(2) b { color: var(--b); }
+.dq-tabs { flex-wrap: wrap; }
+.kn-switch.dq-tabs button { padding-inline: 10px; white-space: nowrap; }
+.dq-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.dq-tabs button:disabled { opacity: .55; cursor: default; }
+.dq-details { min-width: 0; }
+.dq-details summary { cursor: pointer; color: var(--a); font-weight: 600; font-size: 14px; }
+.dq-details[open] summary { margin-bottom: 10px; }
+@container bench (max-width: 740px) {
+  .dq-config { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dq-flow { grid-template-columns: minmax(0,1fr); }
+}
