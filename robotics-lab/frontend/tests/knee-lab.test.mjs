@@ -1,0 +1,118 @@
+// 在真实应用内检查课程导航、同帧观测、轨迹重计分与冻结策略训练。
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import { mountApp, MockLab } from "./helpers/app-harness.mjs";
+import { loadFrontendModule } from "./helpers/frontend-module.mjs";
+
+const loaded = await loadFrontendModule("/src/main.tsx");
+after(() => loaded.close());
+
+async function openKnee() {
+  const lab = new MockLab();
+  const fetch = lab.fetch;
+  const lessons = ["observation", "return", "mdp"].map(mode => ({
+    id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
+    runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
+    examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
+    steps: [], observations: [], sources: [],
+  }));
+  lab.fetch = (path, options) => path === "/api/courses"
+    ? Promise.resolve({ ok: true, json: async () => [{ id: "rl", title: "强化学习", lessons }] })
+    : fetch(path, options);
+  const app = await mountApp(loaded.module.App, lab);
+  const doc = app.dom.window.document;
+  const query = selector => doc.querySelector(selector);
+  const toggle = selector => app.flush(() => query(selector).click());
+  return { ...app, query, toggle, content: () => query(".kn-lab").textContent };
+}
+
+test("膝关节实验无需会话，按决策步同步播放，课程进度与旧小车分开", async () => {
+  const app = await openKnee();
+  const { click, query, content } = app;
+  try {
+    assert.match(query(".theory-example code").textContent, /raise Exception/);
+    assert.match(content(), /-16\.350/);
+    await click("标记本课完成");
+    assert.deepEqual(JSON.parse(localStorage.getItem("robotics-lab.completed")), ["rl-observation:knee-joint"]);
+    await click("相反速度");
+    await click("播放");
+    await app.tick(40);
+    await click("暂停");
+    assert.equal(query(".kn-player output").textContent, "0.02 s");
+    await click("+1 步");
+    assert.match(content(), /第 2 步/);
+    await click("积分精度");
+    assert.match(content(), /1 ms × 20/);
+    await click("切换至力矩曲线");
+    assert.match(content(), /切换至角速度曲线/);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("重计分改变策略排序而不改变轨迹，参数可传入第 04 课", async () => {
+  const app = await openKnee();
+  const { click, query, toggle, content } = app;
+  try {
+    await click("下一课");
+    const path = () => query(".kn-plot path.kn-a").getAttribute("d");
+    const trajectory = path();
+    assert.match(content(), /最高回报：平稳跟踪/);
+    await click("仅位置");
+    assert.match(content(), /最高回报：快速响应/);
+    assert.equal(path(), trajectory);
+    await click("下一课");
+    await toggle(".kn-config input[type=checkbox]");
+    assert.match(content(), /角速度 0 · 力矩 0 · 动作变化 0/);
+    await click("学习 1 步");
+    assert.match(content(), /第 1 步/);
+    assert.equal(query(".kn-config fieldset").disabled, true);
+    assert.equal(query(".kn-analysis tbody tr:last-child td[data-selected=true]").textContent, "1");
+    await click("清空 Q 表");
+    assert.equal(query(".kn-config fieldset").disabled, false);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("训练快照独立保留，重置与扰动对照不改变训练步数", async () => {
+  const app = await openKnee();
+  const { click, query, toggle } = app;
+  try {
+    await click("下一课");
+    await click("下一课");
+    await click("训练 100 回合");
+    // 等待训练批次释放主线程并发布评估结果。
+    for (let n = 0; n < 10 && !query(".time-series"); n++) {
+      await app.flush(() => {});
+      if (!query(".time-series")) await new Promise(resolve => setTimeout(resolve, 2));
+    }
+    assert.equal(query(".kn-counter b").textContent, "100");
+    const point = query(".kn-map tbody tr:nth-child(2) .kn-point:enabled");
+    assert.ok(point);
+    await app.flush(() => point.click());
+    assert.equal(query("[aria-label=评估初态]").value, "1");
+    assert.equal(query(".kn-player output").textContent, "1.72 s");
+    assert.equal(point.getAttribute("aria-pressed"), "true");
+    const trained = query(".kn-counter").textContent;
+    await click("将当前策略保留为对照快照");
+    const curve = () => query(".kn-plot path.kn-b").getAttribute("d");
+    const saved = curve();
+    assert.equal(saved, query(".kn-plot path.kn-a").getAttribute("d"));
+    // 纵轴随两条轨迹自动缩放，清空后比较相同评估条件下的物理读数。
+    const snapshotRow = () => query(".kn-analysis:nth-child(3) tbody tr:last-child").textContent;
+    const report = snapshotRow();
+    await toggle(".kn-eval input");
+    await toggle(".kn-eval input");
+    assert.equal(query(".kn-counter").textContent, trained);
+    await click("清空 Q 表");
+    assert.equal(query(".kn-counter b").textContent, "0");
+    assert.equal(snapshotRow(), report);
+    assert.notEqual(query(".kn-plot path.kn-a").getAttribute("d"), curve());
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});

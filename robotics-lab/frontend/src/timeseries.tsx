@@ -1,9 +1,11 @@
+// 测量记录按时间作图；训练记录可将横轴替换为累计采样步数。
 import { useEffect, useRef, useState } from "react";
 
 const COLORS = ["#247b69", "#cd603f", "#3f79b5"];
 
-export function TimeSeries({ times, title, unit, series }: {
+export function TimeSeries({ times, title, unit, series, xUnit = "s" }: {
   times: number[]; title: string; unit: string;
+  xUnit?: string;
   series: { name: string; values: (number | null | undefined)[] }[];
 }) {
   const finite = series.flatMap(s => s.values.filter((v): v is number => v != null && Number.isFinite(v)));
@@ -37,7 +39,7 @@ export function TimeSeries({ times, title, unit, series }: {
         return <path key={s.name} d={path} fill="none" stroke={COLORS[k % COLORS.length]} strokeWidth="2" />;
       })}
       <text x="3" y="30">{(min+span).toFixed(3)}</text><text x="3" y="140">{min.toFixed(3)}</text>
-      <text x="58" y="163">{start.toFixed(1)} s</text><text x={width-15} y="163" textAnchor="end">{times.at(-1)!.toFixed(1)} s</text>
+      <text x="58" y="163">{start.toFixed(1)} {xUnit}</text><text x={width-15} y="163" textAnchor="end">{times.at(-1)!.toFixed(1)} {xUnit}</text>
     </svg>
   </div>;
 }

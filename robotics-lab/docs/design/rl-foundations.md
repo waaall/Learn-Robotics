@@ -4,7 +4,9 @@
 
 第 01 课沿用现有实验。第 02–04 课的任务是**固定大腿，控制小腿从不同位置转到指定角度，在重力作用下保持静止，并在受到轻微扰动后恢复到目标角度。** 主要分析持续反馈的必要性，以及训练回报上升时关节振荡仍可能加剧的原因。
 
-三课共用一个单自由度膝关节仿真，依次分析物理响应、奖励计算与策略更新。下文的小段 Python 只展示公式在训练中对应的计算，不依赖读者编写或运行程序。算例使用教学参数，未报告训练成绩。
+三课共用一个单自由度膝关节仿真，依次分析物理响应、奖励计算与策略更新。Python 片段只展示公式在训练中对应的计算，不依赖读者编写或运行程序。网页使用浏览器内的[动力学计算](../../frontend/src/knee/model.ts)与[表格训练器](../../frontend/src/knee/training.ts)。下文的手算示例与[实际训练记录](../validation/rl-knee.md)分开列出。
+
+**实验路径**：[第 02 课](http://localhost:18320/#rl-observation)切换「相反速度」并单步观察状态转移；[第 03 课](http://localhost:18320/#rl-return)对相同轨迹切换「仅位置」与「默认权重」；[第 04 课](http://localhost:18320/#rl-mdp)先学习一步，核对表格，再训练 5,000 回合。保留对照快照后继续训练，可并排比较两个阶段的表现。若要检验第 03 课的评分方案，先清空 Q 表，在训练参数中载入权重与折扣，保持其他参数不变再训练。
 
 ## 第一阶段 · 从强化学习基本概念到单关节控制
 
@@ -44,7 +46,7 @@ tau_g = mass * gravity * com_distance * sin(q)
 ddq = (tau_act + tau_ext - tau_g - damping * dq) / inertia_at_knee
 ```
 
-这个片段用于核对某一瞬间。正式仿真由物理引擎推进，不能再额外积分一次或直接写入期望角度。MuJoCo 的控制输入要经过执行器和传动映射，只有相应单位传动、无额外限制的理想力矩电机，才能把指令值直接视为关节力矩。[MuJoCo 动力学与执行器](https://mujoco.readthedocs.io/en/stable/computation/index.html#actuation-model) · [仿真步进](https://mujoco.readthedocs.io/en/stable/programming/simulation.html)
+该片段用于核对某一瞬间。网页在每个物理步采用半隐式欧拉积分，先更新速度，再用新速度更新角度。若后续改用 MuJoCo，积分由引擎完成；控制输入还要经过执行器和传动映射，只有相应单位传动、无额外限制的理想力矩电机，才能把指令值直接视为关节力矩。[MuJoCo 动力学与执行器](https://mujoco.readthedocs.io/en/stable/computation/index.html#actuation-model) · [仿真步进](https://mujoco.readthedocs.io/en/stable/programming/simulation.html)
 
 #### 相同位置、相反速度下的制动需求
 

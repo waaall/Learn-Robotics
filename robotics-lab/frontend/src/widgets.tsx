@@ -16,7 +16,7 @@ import {
 export function Theory({ lesson }: { lesson: Lesson }) {
   return (
     <article
-      className="theory"
+      className={lesson.examples?.length ? "theory with-examples" : "theory"}
       id="lesson-theory"
       tabIndex={-1}
       aria-label="原理讲解"
@@ -42,6 +42,13 @@ export function Theory({ lesson }: { lesson: Lesson }) {
               }),
             }}
           />
+          {lesson.examples?.filter(example => example.conceptIndex === i).map(example => (
+            <div className="theory-example" key={example.title}>
+              <h4><span>Python</span>{example.title}</h4>
+              <pre tabIndex={0}><code>{example.code}</code></pre>
+              <p>{example.note}</p>
+            </div>
+          ))}
         </section>
       ))}
       <section className="lesson-section">

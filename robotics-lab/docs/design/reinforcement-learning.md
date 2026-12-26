@@ -4,7 +4,7 @@
 
 [返回 Robotics Lab](../../README.md) · [第 01–04 课](rl-foundations.md) · [G1 训练参数实读](rl-practice.md)
 
-> **规划与现状**：保留[第 01 课](http://localhost:18320/#rl-loop)现有内容。当前网页的第 02–04 课仍是一维小车，下文给出替换方案，第 05–36 课为后续规划。本次只设计课程。文中的训练现象、示例数值和预期对照不代表本平台已经完成训练或实机验证。
+> **实施进度**：保留[第 01 课](http://localhost:18320/#rl-loop)现有内容。第 02–04 课已实现[膝关节动力学](http://localhost:18320/#rl-observation)、[固定轨迹重计分](http://localhost:18320/#rl-return)和[表格 Q-learning](http://localhost:18320/#rl-mdp)。[验证记录](../validation/rl-knee.md)列出浏览器模型的训练结果与局限。第 05–36 课为规划，尚未训练人形整机或验证实机。
 
 ## 从关节跟踪误差到整机运动质量
 

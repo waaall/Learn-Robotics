@@ -10,6 +10,7 @@ export type Lesson = {
   adapter: string;
   prerequisites: string;
   concepts: { title: string; text: string; formula: string }[];
+  examples?: { title: string; code: string; note: string; conceptIndex: number }[];
   steps: string[];
   observations: string[];
   exercise: string;

@@ -1,6 +1,7 @@
 // 课程与查看器共用应用源，所有部署使用服务端返回的相对查看器地址。
 import { CartIntro } from "./cart-intro";
 import { CartLab } from "./cart-lab";
+import { KneeLab, initialScore } from "./knee/KneeLab";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { HumanoidActions, HumanoidChart, HumanoidControls, HumanoidReadings } from "./humanoid";
 import { createObservationLog, reduceObservationLog } from "./observations";
@@ -20,6 +21,7 @@ import {
   GEOMETRIC,
   HOME,
   type Course,
+  type Lesson,
   type Observation,
   type HumanoidObservation,
   type MicroduckObservation,
@@ -29,6 +31,11 @@ import {
 } from "./types";
 type RobotObservation = Observation | HumanoidObservation | MicroduckObservation;
 const NEW_TRIAL_ACTIONS = new Set(["reset", "gravity-release", "gravity-hold", "jacobian-run"]);
+
+// 旧版小车与膝关节课程共用链接；完成记录按实验版本分开，保留其他课程的已有标记。
+function progressKey(lesson: Lesson) {
+  return lesson.adapter === "knee-joint" ? `${lesson.id}:${lesson.adapter}` : lesson.id;
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, options);
@@ -72,6 +79,8 @@ export function App() {
     [selected, setSelected] = useState(
       canonicalLessonId(location.hash.slice(1)) || "panda-structure",
     );
+  // 第 03 课的评分参数可用于第 04 课的独立训练；评分时不修改 Q 表。
+  const [score, setScore] = useState(initialScore);
   const [system, setSystem] = useState<System | null>(null);
   const [systemRequests] = useState(() => new SystemRequests<System>(
     signal => request<System>("/api/system", { signal }), setSystem,
@@ -120,6 +129,7 @@ export function App() {
   const lesson =
     course?.lessons.find((l) => l.id === selected) || course?.lessons[0];
   const intro = lesson?.adapter === "line-cart" && lesson.mode === "loop";
+  const progress = lesson ? progressKey(lesson) : selected;
   const index = course?.lessons.findIndex((l) => l.id === lesson?.id) ?? 0;
   const session = system?.session,
     mode = lesson?.mode || "structure",
@@ -350,9 +360,9 @@ export function App() {
     });
   }
   function toggleCompleted() {
-    const next = completed.includes(selected)
-      ? completed.filter((id) => id !== selected)
-      : [...completed, selected];
+    const next = completed.includes(progress)
+      ? completed.filter((id) => id !== progress)
+      : [...completed, progress];
     setCompleted(next);
     try {
       localStorage.setItem("robotics-lab.completed", JSON.stringify(next));
@@ -463,7 +473,7 @@ export function App() {
                 onClick={() => void changeLesson(item.id)}
               >
                 <span className="lesson-number">
-                  {completed.includes(item.id)
+                  {completed.includes(progressKey(item))
                     ? "✓"
                     : String(n + 1).padStart(2, "0")}
                 </span>
@@ -474,7 +484,7 @@ export function App() {
           <div className="course-progress">
             <span>已标记完成</span>
             <strong>
-              {course?.lessons.filter((l) => completed.includes(l.id)).length ||
+              {course?.lessons.filter((l) => completed.includes(progressKey(l))).length ||
                 0}{" "}
               / {course?.lessons.length || 0}
             </strong>
@@ -536,10 +546,10 @@ export function App() {
                 原理与操作步骤 ↓
               </button>
               <button
-                className={`button completion ${completed.includes(selected) ? "done" : ""}`}
+                className={`button completion ${completed.includes(progress) ? "done" : ""}`}
                 onClick={toggleCompleted}
               >
-                {completed.includes(selected) ? "✓ 已标记完成" : "标记本课完成"}
+                {completed.includes(progress) ? "✓ 已标记完成" : "标记本课完成"}
               </button>
             </div>
           </div>
@@ -549,7 +559,9 @@ export function App() {
             </div>
           )}
           <div className="lesson-content">
-            {intro ? <CartIntro lesson={lesson} /> : lesson?.runtime === "browser" ? <CartLab key={lesson.id} lesson={lesson} /> : (
+            {intro ? <CartIntro lesson={lesson} /> : lesson?.adapter === "knee-joint" ? (
+              <KneeLab key={lesson.id} mode={mode} score={score} setScore={setScore} />
+            ) : lesson?.runtime === "browser" ? <CartLab key={lesson.id} lesson={lesson} /> : (
             <section className="lab" aria-label="交互实验">
               <div className="experiment-workspace" data-has-inspector={controlled}>
                 <div className="panel viewer-panel">

@@ -1,0 +1,176 @@
+/* 单关节双轨迹记录台。青色为受测对象，橙色虚线为对照；窄屏按图、控制、数据顺序排列。 */
+.kn-lab {
+  --ink: #213e54;
+  --muted: #506b7f;
+  --line: #d6e2e9;
+  --a: #126e73;
+  --b: #ab5918;
+  --wash: #f2f7fa;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  container: bench / inline-size;
+  font-size: 13px;
+}
+.kn-lab :is(.kn-panel,.kn-analysis) { background: white; }
+.kn-row, .kn-head, .kn-player, .kn-eval label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  justify-content: space-between;
+}
+.kn-head { padding: 14px 22px; border-bottom: 1px solid var(--line); }
+.kn-head .kn-row { color: var(--muted); gap: 8px 22px; }
+.kn-lab :is(h3,h4) { font-size: 16px; font-weight: 600; line-height: 1.6; }
+.kn-lab h4 { font-size: 14px; }
+.kn-a { color: var(--a); }
+.kn-b { color: var(--b); }
+.kn-stage, .kn-instruments { display: grid; min-width: 0; }
+.kn-stage { grid-template-columns: minmax(0, 1fr) clamp(290px, 25%, 360px); }
+.kn-replay { display: flex; flex-direction: column; min-width: 0; }
+.kn-instruments {
+  flex: 1;
+  grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+  align-items: center;
+  padding: 18px 22px;
+  gap: 24px;
+}
+.kn-figure { background: var(--wash); border-radius: 6px; padding: 12px 2px; }
+.kn-telemetry {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px 0 0;
+}
+.kn-telemetry b { color: var(--a); font: 600 13px ui-monospace, Menlo, monospace; }
+.kn-telemetry strong { color: #aa4523; }
+.kn-plots { width: 100%; max-width: 615px; margin: auto; }
+.kn-plot { font-size: 12px; }
+.kn-plot .kn-row { justify-content: flex-end; gap: 4px 12px; }
+.kn-plot b { margin-right: auto; font-weight: 500; }
+.kn-plot span { font: 600 12px ui-monospace, Menlo, monospace; }
+.kn-plot svg { display: block; width: 100%; cursor: crosshair; }
+.kn-plot text { font: 12px ui-monospace, Menlo, monospace; fill: var(--muted); }
+.kn-select-plot { margin-top: 16px; }
+.kn-select-plot button { display: block; margin: 6px 0 0 auto; }
+.kn-player { border-top: 1px solid var(--line); padding: 13px 20px; gap: 8px; background: #fbfdfe; }
+.kn-lab input { accent-color: var(--a); }
+.kn-lab input[type=range] { cursor: pointer; height: 16px; margin: 2px 0 0; }
+.kn-lab input:disabled { cursor: default; }
+.kn-player input { flex: 1; min-width: 90px; }
+.kn-player output { min-width: 4.4em; font: 600 13px ui-monospace, Menlo, monospace; }
+.kn-lab .button, .kn-lab select { font-size: 12px; padding: 6px 10px; }
+.kn-lab .button.primary { background: var(--a); border-color: var(--a); }
+.kn-lab .button.primary:hover:not(:disabled) { background: #0d5a61; }
+.kn-lab .button:hover:not(:disabled) { border-color: var(--a); }
+.kn-lab select { padding: 6px; }
+.kn-link { color: #206586; background: transparent; padding: 0; border: 0; font-size: 12px; }
+.kn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 参数区与可复算的读数始终使用同一套单位。 */
+.kn-rack {
+  border-left: 1px solid var(--line);
+  padding: 18px 20px;
+  background: #f8fbfc;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-width: 0;
+}
+.kn-slider { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 13px; }
+.kn-slider input { grid-column: 1 / -1; }
+.kn-slider strong { color: var(--a); font-size: 13px; }
+.kn-switch { display: flex; border: 1px solid #b7ced6; border-radius: 5px; padding: 3px; background: white; }
+.kn-switch button { flex: 1; background: transparent; border: none; color: var(--muted); font-size: 12px; padding: 5px 1px; }
+.kn-switch [aria-pressed=true] { background: #d9efed; color: #095c62; border-radius: 3px; font-weight: 600; }
+.kn-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.kn-actions .button { padding: 7px 3px; }
+.kn-counter { color: var(--muted); }
+.kn-counter b { color: var(--a); font: 600 19px ui-monospace, Menlo, monospace; }
+.kn-lab summary { color: #206586; font-size: 12px; }
+.kn-config fieldset { display: grid; gap: 9px; margin: 0; border: none; padding: 12px 0; min-width: 0; }
+.kn-eval { font-size: 12px; display: grid; gap: 7px; border-top: 1px solid var(--line); padding-top: 13px; }
+.kn-eval select { min-width: 65%; }
+.kn-eval label:has(input) { justify-content: flex-start; gap: 6px; }
+.kn-lab .kn-note, .kn-analysis small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.kn-analysis { padding: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.kn-analysis p { max-width: 95em; line-height: 1.9; }
+.kn-analysis p:not(.kn-note) { font-size: 14px; }
+.kn-analysis .kn-callout, .kn-math { border-left: 3px solid #5da19e; background: #ebf6f5; padding: 11px 16px; }
+.kn-math { display: grid; gap: 4px; font: 13px/1.8 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.kn-math b { color: var(--a); }
+.kn-costs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1px; background: var(--line); }
+.kn-costs div { background: var(--wash); padding: 12px 16px; display: grid; gap: 6px; }
+.kn-costs strong { color: var(--a); font: 600 18px ui-monospace, Menlo, monospace; }
+.kn-scroll { width: 100%; overflow: auto; }
+.kn-scroll table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 13px; }
+.kn-scroll :is(td,th) { text-align: right; padding: 9px 13px; border-bottom: 1px solid #dee7ec; }
+.kn-scroll th { color: var(--muted); font-weight: 500; }
+.kn-scroll thead th { background: var(--wash); font-size: 12px; }
+.kn-scroll [colspan] { text-align: center; }
+.kn-scroll [colspan] + th { border-left: 1px solid var(--line); }
+.kn-scroll th:first-child { text-align: left; }
+.kn-scroll [data-selected=true] { background: #e7f5f3; color: var(--a); }
+.kn-scroll .kn-link { font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.kn-scroll small { display: block; }
+.kn-analysis .time-series { padding: 0; }
+.kn-analysis .chart-caption { color: var(--muted); font-size: 12px; }
+.kn-map :is(td,th):not(:first-child,:last-child) { text-align: center; padding: 3px 1px; }
+.kn-map th:first-child { position: sticky; left: 0; background: #f3f8fb; padding: 5px 8px; }
+.kn-point {
+  display: block;
+  width: 100%;
+  min-width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 3px;
+  background: #e1f2ef;
+  color: #126e73;
+}
+.kn-point[data-kind=speed] { background: #ffeacb; color: #854609; }
+.kn-point[data-kind=angle] { background: #dce8f7; color: #244d81; }
+.kn-point:is([data-kind=both],[data-kind=fail]) { background: #f9deda; color: #972d2d; }
+.kn-point:is(:hover,:focus-visible,[aria-pressed=true]):not(:disabled) { outline: 2px solid #173c52; outline-offset: -2px; }
+.kn-point:disabled { background: #f0f4f7; color: var(--muted); }
+
+/* 教材示例与原理同列，代码块独立滚动，不改变页面宽度。 */
+.with-examples :is(.concept p:not(.section-label), .lesson-section li, .exercise p) { font-size: 14px; }
+.theory-example { margin-top: 16px; }
+.theory-example h4 { font-size: 14px; font-weight: 550; }
+.theory-example h4 span { color: #166871; font: 600 13px ui-monospace, Menlo, monospace; margin-right: 14px; }
+.theory-example pre {
+  padding: 15px 18px;
+  color: #d7f4f1;
+  background: #183849;
+  border-radius: 5px;
+  font: 13px/1.8 ui-monospace, Menlo, monospace;
+  overflow: auto;
+}
+@container bench (max-width: 1020px) {
+  .kn-stage { grid-template-columns: minmax(0,1fr); }
+  .kn-rack { border-left: none; border-top: 1px solid var(--line); display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 26px; align-items: start; }
+  .kn-rack > :is(.kn-note,.kn-config,.kn-eval) { grid-column: 1 / -1; }
+  .kn-actions { grid-column: 1 / -1; grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@container bench (max-width: 655px) {
+  .kn-head, .kn-instruments, .kn-rack, .kn-player, .kn-analysis { padding: 14px; }
+  .kn-instruments, .kn-rack { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .kn-head .kn-row { gap: 6px 12px; }
+  .kn-head .kn-row, .kn-player { font-size: 12px; }
+  .kn-replay { display: contents; }
+  .kn-instruments { display: contents; }
+  .kn-figure { margin: 12px; }
+  .kn-player { justify-content: space-between; border-bottom: 1px solid var(--line); gap: 7px 4px; }
+  .kn-player input { order: -1; flex-basis: 100%; }
+  .kn-player output { min-width: auto; font-size: 12px; }
+  .kn-player .button, .kn-player select { padding: 6px 4px; font-size: 11px; }
+  .kn-plots { order: 1; padding: 14px; border-top: 1px solid var(--line); }
+  .kn-actions, .kn-costs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .kn-costs div { padding: 10px; }
+}

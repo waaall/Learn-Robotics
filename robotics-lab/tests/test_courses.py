@@ -1,3 +1,6 @@
+"""验证课时内容、浏览器实验接口、数值计算与 Panda 控制。"""
+
+import ast
 import tempfile
 import json
 from pathlib import Path
@@ -24,7 +27,8 @@ class CourseTests(unittest.TestCase):
             for lesson in course["lessons"]:
                 identifiers.append(lesson["id"])
                 if lesson.get("runtime") == "browser":
-                    self.assertEqual(lesson["adapter"], "line-cart")
+                    adapter = "line-cart" if lesson["mode"] == "loop" else "knee-joint"
+                    self.assertEqual(lesson["adapter"], adapter)
                     self.assertIn(lesson["mode"], {"loop", "observation", "return", "mdp"})
                 else:
                     self.assertIn(lesson["experiment_id"], catalog())
@@ -35,11 +39,30 @@ class CourseTests(unittest.TestCase):
     def test_browser_lessons_resolve_without_mujoco_sessions(self):
         from robotics_lab.api import create_app
         with tempfile.TemporaryDirectory() as directory, TestClient(create_app(Path(directory))) as client:
+            # 保留既有课时链接，目录与详情必须使用相同的实验适配器。
+            course = next(c for c in client.get("/api/courses").json() if c["id"] == "reinforcement-learning")
             for i, mode in enumerate(("loop", "observation", "return", "mdp"), start=1):
                 data = client.get(f"/api/lessons/rl-{mode}").json()
                 self.assertEqual(data["number"], i)
+                self.assertEqual(data["id"], course["lessons"][i - 1]["id"])
+                self.assertEqual(data["experiment"]["adapter"], course["lessons"][i - 1]["adapter"])
                 self.assertEqual(data["experiment"]["runtime"], "browser")
                 self.assertEqual(data["experiment"]["id"], data["id"])
+
+    def test_knee_examples_link_to_concepts(self):
+        self.assertNotIn("examples", get_lesson("rl-loop"))
+        for mode in ("observation", "return", "mdp"):
+            with self.subTest(mode=mode):
+                lesson = get_lesson(f"rl-{mode}")
+                self.assertEqual(lesson["adapter"], "knee-joint")
+                self.assertTrue(lesson["examples"])
+                for example in lesson["examples"]:
+                    index = example["conceptIndex"]
+                    self.assertIn(index, range(len(lesson["concepts"])))
+                    self.assertTrue(lesson["concepts"][index]["formula"])
+                    self.assertTrue(example["title"] and example["note"])
+                    # 示例仅用于阅读；解析语法，不导入依赖或运行代码。
+                    self.assertTrue(ast.parse(example["code"]).body)
 
     def test_lesson_and_numeric_record_api(self):
         from robotics_lab.api import create_app
