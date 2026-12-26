@@ -2,7 +2,7 @@
 
 机器人交互实验室。以“课程 → 课时 → 实验”组织原理讲解、公式、交互仿真和结果分析。整体产品需求见 [整体需求](docs/demand/overall-demand.md)，课程实现见 [课程与 Panda 适配](docs/design/courses.md)。项目与 `experiments/` 独立，不依赖其硬件、模型、策略、数据或运行环境。
 
-独立课程（已实现第一单元）：[强化学习与机器人运动控制（8 个单元、36 节课）](docs/design/reinforcement-learning.md)，从基础决策实验到从零训练 Microduck 仿真行走。
+独立课程规划：[强化学习与人形机器人运动控制（8 个阶段、36 课）](docs/design/reinforcement-learning.md)。保留第 01 课，从[膝关节反馈控制](docs/design/rl-foundations.md)逐步过渡到完整人形从零训练与实机验证。可对照阅读 [G1 训练参数实读](docs/design/rl-practice.md)。新版第 02–36 课尚未上线。
 
 MuJoCo 各课采用独立的默认实验参数与观测重点；打开实验、恢复初态和独立计算共用课时预设。轨迹课在点击执行后开始运动。验证记录见 [课时预设与观测验收](docs/validation/lesson-presets.md)。
 
