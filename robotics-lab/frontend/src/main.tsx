@@ -129,6 +129,7 @@ export function App() {
   const lesson =
     course?.lessons.find((l) => l.id === selected) || course?.lessons[0];
   const intro = lesson?.adapter === "line-cart" && lesson.mode === "loop";
+  const kneeLearning = lesson?.adapter === "knee-joint" && lesson.mode === "mdp";
   const progress = lesson ? progressKey(lesson) : selected;
   const index = course?.lessons.findIndex((l) => l.id === lesson?.id) ?? 0;
   const session = system?.session,
@@ -510,7 +511,7 @@ export function App() {
                 LESSON {String(index + 1).padStart(2, "0")}
               </p>
               <h1>{lesson?.title || "正在加载课程"}</h1>
-              <p>{lesson?.summary}</p>
+              <p>{kneeLearning ? lesson.question : lesson?.summary}</p>
             </div>
             <div className="lesson-actions">
               <div className="lesson-navigation" aria-label="切换课时">
@@ -539,11 +540,14 @@ export function App() {
                 className="text-button theory-link"
                 onClick={() => {
                   const theory = document.getElementById("lesson-theory");
-                  theory?.scrollIntoView({ block: "start" });
+                  // 分步教学课把完整讲义收在页末，先展开再定位。
+                  const fold = theory?.closest("details");
+                  if (fold) fold.open = true;
+                  theory?.scrollIntoView?.({ block: "start" });
                   theory?.focus({ preventScroll: true });
                 }}
               >
-                原理与操作步骤 ↓
+                {kneeLearning ? "完整讲义 ↓" : "原理与操作步骤 ↓"}
               </button>
               <button
                 className={`button completion ${completed.includes(progress) ? "done" : ""}`}
@@ -560,7 +564,7 @@ export function App() {
           )}
           <div className="lesson-content">
             {intro ? <CartIntro lesson={lesson} /> : lesson?.adapter === "knee-joint" ? (
-              <KneeLab mode={mode} score={score} setScore={setScore} />
+              <KneeLab lesson={lesson} score={score} setScore={setScore} />
             ) : lesson?.runtime === "browser" ? <CartLab key={lesson.id} lesson={lesson} /> : (
             <section className="lab" aria-label="交互实验">
               <div className="experiment-workspace" data-has-inspector={controlled}>
@@ -714,7 +718,12 @@ export function App() {
               )}
             </section>
             )}
-            {lesson && !intro && <Theory lesson={lesson} />}
+            {lesson && !intro && (kneeLearning ? (
+              <details className="q-manual">
+                <summary>完整讲义 · 数学推导、Python 算例、操作步骤与来源</summary>
+                <Theory lesson={lesson} />
+              </details>
+            ) : <Theory lesson={lesson} />)}
             {lesson?.runtime !== "browser" && <div className="panel independent">
               <div className="panel-heading">
                 <div>

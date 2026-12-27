@@ -13,6 +13,38 @@ import {
   type Settings,
 } from "./types";
 
+// 完整讲义和分步实验共用同一份公式、示例及说明，避免两处推导不一致。
+export function LessonConcept({ lesson, index: i, inline = false }: {
+  lesson: Lesson; index: number; inline?: boolean;
+}) {
+  const c = lesson.concepts[i];
+  return <section className="concept">
+    {!inline && <>
+      <p className="section-label">原理 {i + 1}</p>
+      <h3>{c.title}</h3>
+    </>}
+    <p>{c.text}</p>
+    <div
+      className="formula"
+      dangerouslySetInnerHTML={{
+        __html: katex.renderToString(c.formula, {
+          displayMode: true,
+          throwOnError: false,
+          strict: false,
+          trust: false,
+        }),
+      }}
+    />
+    {lesson.examples?.filter(example => example.conceptIndex === i).map(example => (
+      <div className="theory-example" key={example.title}>
+        <h4><span>Python</span>{example.title}</h4>
+        <pre tabIndex={0}><code>{example.code}</code></pre>
+        <p>{example.note}</p>
+      </div>
+    ))}
+  </section>;
+}
+
 export function Theory({ lesson }: { lesson: Lesson }) {
   return (
     <article
@@ -26,31 +58,7 @@ export function Theory({ lesson }: { lesson: Lesson }) {
         <h3>{lesson.question}</h3>
         <p>前置知识：{lesson.prerequisites}</p>
       </div>
-      {lesson.concepts.map((c, i) => (
-        <section className="concept" key={c.title}>
-          <p className="section-label">原理 {i + 1}</p>
-          <h3>{c.title}</h3>
-          <p>{c.text}</p>
-          <div
-            className="formula"
-            dangerouslySetInnerHTML={{
-              __html: katex.renderToString(c.formula, {
-                displayMode: true,
-                throwOnError: false,
-                strict: false,
-                trust: false,
-              }),
-            }}
-          />
-          {lesson.examples?.filter(example => example.conceptIndex === i).map(example => (
-            <div className="theory-example" key={example.title}>
-              <h4><span>Python</span>{example.title}</h4>
-              <pre tabIndex={0}><code>{example.code}</code></pre>
-              <p>{example.note}</p>
-            </div>
-          ))}
-        </section>
-      ))}
+      {lesson.concepts.map((c, i) => <LessonConcept key={c.title} lesson={lesson} index={i} />)}
       <section className="lesson-section">
         <p className="section-label">操作步骤</p>
         <ol>

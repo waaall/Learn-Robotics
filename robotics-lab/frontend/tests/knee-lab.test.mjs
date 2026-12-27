@@ -13,8 +13,11 @@ async function openKnee() {
   const fetch = lab.fetch;
   const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae", "ppo"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
-    runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
-    examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
+    runtime: "browser", title: mode, mode,
+    concepts: Array.from({ length: mode === "mdp" ? 6 : 1 }, (_, i) =>
+      ({ title: "膝关节" + i, text: "说明", formula: "q_" + i })),
+    examples: (mode === "mdp" ? [1, 2] : [0]).map(conceptIndex =>
+      ({ title: "算例" + conceptIndex, code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex })),
     steps: [], observations: [], sources: [],
   }));
   lab.fetch = (path, options) => path === "/api/courses"
@@ -58,12 +61,112 @@ test("膝关节实验无需会话，按决策步同步播放，课程进度与�
   }
 });
 
+test("第 04 课的初态预测和独立试算不写入，切换模式保留真实更新及当前步骤", async () => {
+  const app = await openKnee();
+  const { click, query, toggle } = app;
+  const { HTMLInputElement, Event } = app.dom.window;
+  const count = () => query(".kn-counter").textContent;
+  try {
+    await click("下一课");
+    await click("下一课");
+    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
+    assert.match(query(".q-steps [aria-current]").textContent, /全零 Q 表/);
+    assert.equal(query(".q-notes").querySelectorAll(".formula").length, 2);
+    assert.match(query(".q-notes .theory-example").textContent, /算例1/);
+    assert.equal(query(".q-manual").open, false);
+    await click("完整讲义");
+    assert.equal(query(".q-manual").open, true);
+    assert.equal(query("#lesson-theory").querySelectorAll(".formula").length, 6);
+    assert.equal(query("#lesson-theory").querySelectorAll(".theory-example").length, 2);
+    await click("固定选择 0 N·m");
+    assert.match(query(".q-feedback").textContent, /首步 -2 N·m/);
+    await click("查看末步");
+    assert.match(query(".q-feedback").textContent, /越界终止/);
+    assert.match(count(), /0 次更新/);
+    await click("下一步：单步更新");
+    assert.match(query(".q-notes .theory-example").textContent, /算例2/);
+    await click("学习 1 步");
+    assert.match(count(), /1 次更新/);
+    const actual = () => query(".q-update .kn-math").textContent;
+    const record = actual();
+    assert.match(record, /-2\.00381/);
+    assert.match(query(".q-sample").textContent, /最大估值选择 · 6 N·m/);
+    const written = () => query(".q-update tbody tr:nth-child(2) td[data-selected=true]").textContent;
+    const value = written();
+    const slider = query(".q-trial input");
+    await app.flush(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(slider, "0");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    assert.equal(query(".q-trial output b").textContent, "0.00000");
+    assert.equal(written(), value);
+    await click("自由实验");
+    assert.equal(actual(), record);
+    await click("+1 步");
+    assert.equal(actual(), record);
+    await click("引导学习");
+    assert.match(query(".q-steps [aria-current]").textContent, /单步更新/);
+    assert.match(count(), /1 次更新/);
+    await click("末段诊断");
+    await click("越界终止");
+    assert.match(query(".q-diagnosis [role=status]").textContent, /判定正确/);
+    await toggle(".kn-eval input");
+    assert.equal(query(".q-diagnosis [role=status]"), null);
+    assert.match(count(), /1 次更新/);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 04 课从一条转移续训至两次评估，按冻结记录诊断超差步", async () => {
+  const app = await openKnee();
+  const { click, query, until } = app;
+  const progress = () => query(".kn-counter").textContent;
+  try {
+    await click("下一课");
+    await click("下一课");
+    await click("单步更新");
+    await click("学习 1 步");
+    await click("训练对照");
+    await click("训练至 5000 回合");
+    await until("将当前策略保留为对照快照");
+    assert.match(progress(), /5000 回合.*496104 次更新/);
+    assert.ok(app.button("继续训练 5000 回合").disabled);
+    await click("将当前策略保留为对照快照");
+    await click("上升");
+    await click("继续训练 5000 回合");
+    await until("进入末段诊断");
+    const done = progress();
+    assert.match(done, /10000 回合.*995771 次更新/);
+    const results = [...query(".q-summary").querySelectorAll("tbody tr")].map(row =>
+      [...row.querySelectorAll("td")].map(td => td.textContent));
+    assert.deepEqual(results, [["-9.859", "8/8", "100.0%"], ["-8.774", "3/8", "37.5%"]]);
+    assert.match(query(".q-assessment [role=status]").textContent, /与预测不同/);
+    await click("进入末段诊断");
+    await click("仅角速度超差");
+    assert.match(query(".q-diagnosis [role=status]").textContent, /判定正确/);
+    await click("定位第 86 步");
+    assert.equal(query(".kn-player output").textContent, "1.72 s");
+    assert.match(query(".kn-analysis:has(.kn-map) .kn-callout").textContent, /0\.0128 rad.*0\.1497 rad\/s/);
+    assert.equal(progress(), done);
+    await click("训练对照");
+    await click("清空 Q 表");
+    assert.match(query(".q-comparison").textContent, /上次训练的快照/);
+    assert.equal(query(".q-assessment [role=status]"), null);
+    assert.match(progress(), /0 次更新/);
+  } finally {
+    await app.close();
+  }
+});
+
 test("从第 04 课进入第 05 课后读取冻结记录，切换分箱不重新训练", async () => {
   const app = await openKnee();
   const { click, query, content } = app;
   try {
     await click("下一课");
     await click("下一课");
+    await click("单步更新");
     await click("学习 1 步");
     await click("下一课");
     assert.match(query(".bin-source").textContent, /1 次更新/);
@@ -173,6 +276,7 @@ test("重计分改变策略排序而不改变轨迹，参数可传入第 04 课"
     assert.match(content(), /最高回报：快速响应/);
     assert.equal(path(), trajectory);
     await click("下一课");
+    await click("单步更新");
     await toggle(".kn-config input[type=checkbox]");
     assert.match(content(), /角速度 0 · 力矩 0 · 动作变化 0/);
     await click("学习 1 步");
@@ -193,6 +297,7 @@ test("训练快照独立保留，重置与扰动对照不改变训练步数", as
   try {
     await click("下一课");
     await click("下一课");
+    await click("自由实验");
     await click("训练 100 回合");
     // 等待训练批次释放主线程并发布评估结果。
     for (let n = 0; n < 10 && !query(".time-series"); n++) {
@@ -212,8 +317,14 @@ test("训练快照独立保留，重置与扰动对照不改变训练步数", as
     const saved = curve();
     assert.equal(saved, query(".kn-plot path.kn-a").getAttribute("d"));
     // 纵轴随两条轨迹自动缩放，清空后比较相同评估条件下的物理读数。
-    const snapshotRow = () => query(".kn-analysis:nth-child(3) tbody tr:last-child").textContent;
+    const snapshotRow = () => query("table[aria-label=冻结策略对照] tbody tr:last-child").textContent;
     const report = snapshotRow();
+    await click("引导学习");
+    await click("训练对照");
+    assert.equal(snapshotRow(), report);
+    await click("自由实验");
+    assert.equal(query("[aria-label=评估初态]").value, "1");
+    assert.equal(curve(), saved);
     await toggle(".kn-eval input");
     await toggle(".kn-eval input");
     assert.equal(query(".kn-counter").textContent, trained);
