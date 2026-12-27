@@ -2,7 +2,7 @@
 
 机器人交互实验室。以“课程 → 课时 → 实验”组织原理讲解、公式、交互仿真和结果分析。整体产品需求见 [整体需求](docs/demand/overall-demand.md)，课程实现见 [课程与 Panda 适配](docs/design/courses.md)。项目与 `experiments/` 独立，不依赖其硬件、模型、策略、数据或运行环境。
 
-独立课程：[强化学习与人形机器人运动控制（8 个阶段、36 课）](docs/design/reinforcement-learning.md)。第 01–11 课已实现，从离散决策过渡到[膝关节反馈控制](docs/design/rl-foundations.md)与[状态分箱、反向传播、DQN、连续策略梯度、Actor-Critic 与 GAE](docs/design/rl-algorithms.md)。可对照阅读 [G1 训练参数实读](docs/design/rl-practice.md)、[单关节训练验证记录](docs/validation/rl-knee.md)、[分箱对照结果](docs/validation/rl-coverage.md)、[动作价值网络训练记录](docs/validation/rl-network.md)、[逐批梯度验证](docs/validation/rl-backprop.md)、[DQN 训练对照](docs/validation/rl-dqn.md)、[策略梯度验证](docs/validation/rl-policy.md)、[Actor-Critic 验证](docs/validation/rl-actor-critic.md)与[GAE 验证](docs/validation/rl-gae.md)。第 12–36 课为后续规划。
+独立课程：[强化学习与人形机器人运动控制（8 个阶段、36 课）](docs/design/reinforcement-learning.md)。第 01–12 课已实现，从离散决策过渡到[膝关节反馈控制](docs/design/rl-foundations.md)与[状态分箱、反向传播、DQN、连续策略梯度、Actor-Critic、GAE 与 PPO 裁剪](docs/design/rl-algorithms.md)。可对照阅读 [G1 训练参数实读](docs/design/rl-practice.md)、[单关节训练验证记录](docs/validation/rl-knee.md)、[分箱对照结果](docs/validation/rl-coverage.md)、[动作价值网络训练记录](docs/validation/rl-network.md)、[逐批梯度验证](docs/validation/rl-backprop.md)、[DQN 训练对照](docs/validation/rl-dqn.md)、[策略梯度验证](docs/validation/rl-policy.md)、[Actor-Critic 验证](docs/validation/rl-actor-critic.md)、[GAE 验证](docs/validation/rl-gae.md)与[PPO 验证](docs/validation/rl-ppo.md)。第 13–36 课为后续规划。
 
 MuJoCo 各课采用独立的默认实验参数与观测重点；打开实验、恢复初态和独立计算共用课时预设。轨迹课在点击执行后开始运动。验证记录见 [课时预设与观测验收](docs/validation/lesson-presets.md)。
 

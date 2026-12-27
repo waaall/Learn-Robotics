@@ -3,7 +3,7 @@ import { applyAdam } from "./adam";
 import { criticSeed } from "./actorCritic";
 import { Critic } from "./critic";
 import { lambdas, reverseGAE, signal } from "./gae";
-import { RolloutBuffer, scoreBuffer } from "./gaeBuffer";
+import { RolloutBuffer, collectScored } from "./gaeBuffer";
 import { policyRecord } from "./policyEvaluation";
 import { addGradient, initialize, policyDefaults, collectTrajectories, type PolicyStep } from "./policyGradient";
 import { random } from "./training";
@@ -53,15 +53,10 @@ export class GaeTrainer {
     return entries;
   }
 
-  private segment() {
-    const grid=this.buffer.collect(this.params,this.length);
-    const scores=scoreBuffer(grid,this.critic.params,this.config.gamma,this.lambda);
-    // 两轴在逆序递推完成之后才能合并。行号用于对齐 Actor 样本和 Critic 标签。
-    return grid.flatMap((line,t)=>line.map(({row},i)=>({row,...scores[t][i]})));
-  }
-
   train() {
-    const batch=this.length ? this.segment() : this.complete();
+    const batch=this.length
+      ? collectScored(this.buffer,this.params,this.critic.params,this.length,this.lambda)
+      : this.complete();
     const starts=this.length ? batch.slice(0,environmentCount) : batch.filter(e=>e.row.frame.step===1);
     const gradient=new Float64Array(this.params.length);
     for (const {row,advantage} of batch) {

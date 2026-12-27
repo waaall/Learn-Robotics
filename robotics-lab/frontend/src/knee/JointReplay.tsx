@@ -1,4 +1,4 @@
-// 第 10–11 课闭环评估：只复制 Actor 参数，回放与统计使用同一批观测。
+// 第 10–12 课闭环评估：只复制 Actor 参数，回放与统计使用同一批观测。
 import { useMemo, useState } from "react";
 import type { PolicyRecord } from "./policyEvaluation";
 import { fmt, HoldCriterion, pct } from "./Controls";
@@ -36,14 +36,14 @@ export function JointReplay({history,section="06",pair=[2,1]}:{
         <label><input type="checkbox" checked={disturbed} onChange={e=>disturb(e.target.checked)}/>
           第 {pulse.start+1} 步起施加 {pulse.torque} N·m 外力矩，持续 {pulse.steps} 步</label>
       </div>
-      <div className="kn-scroll"><table aria-label="三种策略冻结评估">
+      <div className="kn-scroll"><table aria-label={records.length===3?"三种策略冻结评估":"五种策略冻结评估"}>
         <thead><tr><th>方案</th><th>训练步数</th><th>平均回报</th><th>角度 RMSE / rad</th><th>近限比例</th><th>停稳</th><th>越界</th></tr></thead>
         <tbody>{rows.map((r,i)=><tr key={r.name} data-selected={i===left}>
           <th>{r.name}</th><td>{r.steps}</td><td>{fmt(r.meanReturn,4)}</td><td>{fmt(r.rmse,4)}</td>
           <td>{pct(r.near)}</td><td>{r.settled}/{cases.length}</td><td>{r.failed}/{cases.length}</td>
         </tr>)}</tbody>
       </table></div>
-      <p>默认关闭探索，策略输出力矩中位数。打开采样时每个起点仅回放一次，三组共用标准噪声（种子 {assessmentSeed} 加初态下标）。
+      <p>默认关闭探索，策略输出力矩中位数。打开采样时每个起点仅回放一次，各组共用标准噪声（种子 {assessmentSeed} 加初态下标）。
         连续 PD 独立计算力矩。近限表示绝对力矩达到上限的 95%。</p>
       <HoldCriterion/>
     </section>

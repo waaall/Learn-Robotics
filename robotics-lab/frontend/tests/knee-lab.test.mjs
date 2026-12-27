@@ -11,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae", "ppo"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -324,6 +324,37 @@ test("第 11 课多步展开、采集、逆推、梯度与跨协议摘要独立"
     assert.ok(query('table[aria-label=多种子摘要]'));
     await toggle('table[aria-label=多环境采集矩阵] button');
     assert.match(content(),/第 1 行 · 环境 0/);
+    assert.equal(app.lab.sessionsCreated,0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 12 课的密度、梯度、固定批次与五组训练彼此独立",async()=>{
+  const app=await openKnee();
+  const {click,until,content,query}=app;
+  try {
+    for(let i=0;i<10;i++) await click("下一课");
+    await until("第 10 批");
+    assert.match(content(),/1\.449430/);
+    await click("稀有动作 C");
+    assert.match(query('table[aria-label=离散重加权]').textContent,/50\.0000/);
+    await click("第 10 批");
+    assert.match(content(),/32 \/ 768/);
+    await click("代入实验 01");
+    await click("同点等密度");
+    assert.match(query('table[aria-label=四条梯度分叉]').textContent,/1\.345526/);
+    await click("查看第 4 次");
+    const fixed=()=>query('table[aria-label=六种固定批次优化]').textContent;
+    assert.match(fixed(),/0\.10804/);
+    const before=fixed();
+    await click("五组更新 1 轮");
+    await until("保留评估摘要");
+    assert.match(query('table[aria-label=五种独立训练]').textContent,/768/);
+    await click("保留评估摘要");
+    await click("重置五组");
+    assert.ok(query('table[aria-label=多种子摘要]'));
+    assert.equal(fixed(),before);
     assert.equal(app.lab.sessionsCreated,0);
   } finally {
     await app.close();

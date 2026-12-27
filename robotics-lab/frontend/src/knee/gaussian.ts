@@ -11,11 +11,15 @@ export function normal(draw: () => number) {
   return Math.sqrt(-2 * Math.log1p(-draw())) * Math.cos(2 * Math.PI * draw());
 }
 
-// 返回归一化动作 a = tanh(u) 的对数密度。直接用 u 算雅可比，避免大样本舍入为 ±1。
+// 直接由 u 计算 ln(1 − tanh² u)，避免大样本舍入为 ±1。
+export function logJacobian(u:number) {
+  return 2 * (Math.LN2 - Math.abs(u) - Math.log1p(Math.exp(-2 * Math.abs(u))));
+}
+
+// 归一化动作 a 的对数密度：从高斯对数密度中减去对数雅可比。
 export function logDensity(u: number, mu: number, sigma: number) {
   const z = (u - mu) / sigma;
-  const logJacobian = 2 * (Math.LN2 - Math.abs(u) - Math.log1p(Math.exp(-2 * Math.abs(u))));
-  return -0.5 * z * z - Math.log(sigma) - 0.5 * Math.log(2 * Math.PI) - logJacobian;
+  return -0.5 * z * z - Math.log(sigma) - 0.5 * Math.log(2 * Math.PI) - logJacobian(u);
 }
 
 // 两个输出各有一行参数，首项为偏置。保留限幅前的读数，反传时区分平坦区。

@@ -79,3 +79,12 @@ export function scoreBuffer(grid:Cell[][], p:Float64Array, gamma:number, lambda:
     ...s,...(flat ? flat[t*line.length+i] : columns[i][t]),
   })));
 }
+
+// 第 11、12 课共用定长协议：先逐列冻结旧评分，再按时间行展开，保留旧密度和索引。
+export function collectScored(buffer:RolloutBuffer, params:Float64Array, critic:Float64Array,
+  length:number, lambda:number) {
+  const grid=buffer.collect(params,length);
+  const scores=scoreBuffer(grid,critic,buffer.gamma,lambda);
+  return grid.flatMap((line,t)=>line.map((cell,i)=>({...cell,...scores[t][i],time:t+1})));
+}
+export type ScoredStep=ReturnType<typeof collectScored>[number];

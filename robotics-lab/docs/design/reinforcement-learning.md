@@ -4,9 +4,9 @@
 
 [返回 Robotics Lab](../../README.md) · [第 01–04 课](rl-foundations.md) · [G1 训练参数实读](rl-practice.md)
 
-> **实施进度**：保留[第 01 课](http://localhost:18320/#rl-loop)现有内容。第 02–04 课已实现[膝关节动力学](http://localhost:18320/#rl-observation)、[固定轨迹重计分](http://localhost:18320/#rl-return)和[表格 Q-learning](http://localhost:18320/#rl-mdp)。[第 05 课](http://localhost:18320/#rl-coverage)使用第 04 课的记录分析分箱，并独立重训四种方案。[第 06 课](http://localhost:18320/#rl-network)用固定分支回报训练动作价值网络，逐轮对照预测误差与停稳率。[第 07 课](http://localhost:18320/#rl-backprop)追踪首轮 32 个批次，复算单项梯度与 Adam 更新。[第 08 课](http://localhost:18320/#rl-dqn)从仿真交互训练 DQN，对照目标同步、奖励权重与抗扰动表现。[第 09 课](http://localhost:18320/#rl-policy)从高斯采样推导策略梯度，复核留一基线、单项梯度、整批更新与连续力矩控制。[第 10 课](http://localhost:18320/#rl-actor-critic)用同状态配对仿真估计优势，独立训练 Critic，再比较留一基线、MC 基线与 TD(0)。[第 11 课](http://localhost:18320/#rl-gae)从多步回报推导 GAE，验证多环境逆推，并以完整轨迹和定长采集训练五组策略。
+> **实施进度**：保留[第 01 课](http://localhost:18320/#rl-loop)现有内容。第 02–04 课已实现[膝关节动力学](http://localhost:18320/#rl-observation)、[固定轨迹重计分](http://localhost:18320/#rl-return)和[表格 Q-learning](http://localhost:18320/#rl-mdp)。[第 05 课](http://localhost:18320/#rl-coverage)使用第 04 课的记录分析分箱，并独立重训四种方案。[第 06 课](http://localhost:18320/#rl-network)用固定分支回报训练动作价值网络，逐轮对照预测误差与停稳率。[第 07 课](http://localhost:18320/#rl-backprop)追踪首轮 32 个批次，复算单项梯度与 Adam 更新。[第 08 课](http://localhost:18320/#rl-dqn)从仿真交互训练 DQN，对照目标同步、奖励权重与抗扰动表现。[第 09 课](http://localhost:18320/#rl-policy)从高斯采样推导策略梯度，复核留一基线、单项梯度、整批更新与连续力矩控制。[第 10 课](http://localhost:18320/#rl-actor-critic)用同状态配对仿真估计优势，独立训练 Critic，再比较留一基线、MC 基线与 TD(0)。[第 11 课](http://localhost:18320/#rl-gae)从多步回报推导 GAE，验证多环境逆推，并以完整轨迹和定长采集训练五组策略。[第 12 课](http://localhost:18320/#rl-ppo)从重要性采样推导 PPO 裁剪与 KL 散度，用六种固定批次优化和五种重新采集训练核对策略变化与闭环控制。
 >
-> 参见[单关节训练记录](../validation/rl-knee.md)、[分箱对照记录](../validation/rl-coverage.md)、[网络训练记录](../validation/rl-network.md)、[逐批梯度验证](../validation/rl-backprop.md)、[DQN 训练记录](../validation/rl-dqn.md)、[连续策略验证](../validation/rl-policy.md)、[Actor-Critic 验证](../validation/rl-actor-critic.md)与[GAE 验证](../validation/rl-gae.md)。第 12–36 课为规划，尚未训练人形整机或验证实机。
+> 参见[单关节训练记录](../validation/rl-knee.md)、[分箱对照记录](../validation/rl-coverage.md)、[网络训练记录](../validation/rl-network.md)、[逐批梯度验证](../validation/rl-backprop.md)、[DQN 训练记录](../validation/rl-dqn.md)、[连续策略验证](../validation/rl-policy.md)、[Actor-Critic 验证](../validation/rl-actor-critic.md)、[GAE 验证](../validation/rl-gae.md)与[PPO 验证](../validation/rl-ppo.md)。第 13–36 课为规划，尚未训练人形整机或验证实机。
 
 ## 从关节跟踪误差到整机运动质量
 
@@ -20,7 +20,7 @@
 |---|---|---|
 | 一 · [单关节反馈控制](rl-foundations.md) | 01 强化学习直觉；02 膝关节与环境；03 奖励与回报；04 表格 Q-learning | 相同目标角下制动力矩的差异；如何验证策略更新改善了控制效果。 |
 | 二 · [从表格到神经网络](rl-algorithms.md) | 05 状态分箱；06 动作价值网络；07 反向传播；08 DQN | 状态分箱过细导致样本覆盖不足；预测损失下降与控制性能退化并存。 |
-| 三 · [连续动作与 PPO](rl-algorithms.md) | 09 策略梯度；10 Actor-Critic；11 GAE；12 PPO 裁剪；13 完整更新；14 关节位置目标与 PD | 连续力矩策略的优化、样本复用次数与位置参考控制的适用条件。 |
+| 三 · [连续动作与 PPO](rl-algorithms.md) | 09 策略梯度；10 Actor-Critic；11 GAE；12 PPO 裁剪与优化；13 完整更新；14 关节位置目标与 PD | 连续力矩策略的优化、样本复用次数与位置参考控制的适用条件。 |
 | 四 · [从关节到单腿](rl-locomotion.md) | 15 运动学；16 足端轨迹与逆解；17 接触与承重；18 学习单腿摆动 | 关节误差向足端的传递，以及碰撞、拖地与滑移的区分。 |
 | 五 · [从支撑到换步](rl-locomotion.md) | 19 浮动基座与状态估计；20 站立抗扰；21 重心转移；22 落脚换步 | 双脚支撑转为单脚支撑时，如何区分负载转移、状态估计与时序误差。 |
 | 六 · [完整人形从零训练](rl-locomotion.md) | 23 整机环境；24 行走奖励；25 从零站立；26 持续行走；27 变速、转向与启停 | 速度跟踪与原地踏步、滑移、提前终止的区分；奖励与实际行为的一致性。 |

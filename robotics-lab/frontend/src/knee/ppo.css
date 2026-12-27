@@ -1,0 +1,17 @@
+/* 第 12 课图表与控制列。窄屏分行，长表在自身容器内滚动。 */
+.pp-two, .pp-three { display:grid; gap:18px; align-items:center; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pp-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.pp-stack { display:grid; gap:14px; min-width:0; }
+.pp-three .pp-stack, .pp-plot { margin:0; padding:14px; background:var(--wash); border-radius:6px; }
+.pp-plot figcaption { font-weight:600; margin-bottom:10px; }
+.pp-plot svg { display:block; width:100%; font:12px ui-monospace,Menlo,monospace; fill:var(--muted); }
+.pp-two > *, .pp-three > * { min-width:0; }
+.pp-two .chart-caption, .pp-two .series-legend, .kn-switch.pp-switch { flex-wrap:wrap; }
+.kn-switch.pp-switch button { padding-inline:9px; white-space:nowrap; }
+@container bench (max-width:960px) {
+  .pp-two, .pp-three { grid-template-columns:minmax(0,1fr); }
+}
+@container bench (max-width:550px) {
+  .pp-plot { padding:6px; }
+  .pp-plot svg { font-size:14px; }
+}

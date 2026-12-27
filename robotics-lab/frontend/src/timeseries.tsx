@@ -1,7 +1,7 @@
 // 测量记录按时间作图；训练记录可将横轴替换为累计采样步数。
 import { useEffect, useRef, useState } from "react";
 
-const COLORS = ["#247b69", "#cd603f", "#3f79b5", "#8051a9", "#9a7121"];
+const COLORS = ["#247b69", "#cd603f", "#3f79b5", "#8051a9", "#9a7121", "#ac4472"];
 
 export function TimeSeries({ times, title, unit, series, xUnit = "s" }: {
   times: number[]; title: string; unit: string;
