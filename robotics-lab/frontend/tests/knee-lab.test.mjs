@@ -11,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -289,6 +289,41 @@ test("第 10 课的单训、后继估值和联合对照互不覆盖",async()=>{
     assert.equal(scores(),first);
     await click("重置对照");
     assert.match(content(),/联合对照 0 轮/);
+    assert.equal(app.lab.sessionsCreated,0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 11 课多步展开、采集、逆推、梯度与跨协议摘要独立",async()=>{
+  const app=await openKnee();
+  const {click,until,content,query,toggle}=app;
+  try {
+    for(let i=0;i<9;i++) await click("下一课");
+    await until("五步权重示例");
+    assert.match(content(),/0\.919172/);
+    await click("五步权重示例");
+    assert.match(content(),/40\.960%/);
+    await click("清空采集");
+    await click("采集一行");
+    assert.match(content(),/已采 1 \/ 8/);
+    await click("显示完整批次");
+    await click("清除递推");
+    await click("逆推一行");
+    assert.match(content(),/逆推 1 \/ 8/);
+    await click("显示完整批次");
+    await click("检验重置后奖励 +5");
+    assert.ok(query('.ga-grid [data-wrong=true]'));
+    await click("清除故障与偏移");
+    assert.equal(query('.ga-grid [data-wrong=true]'),null);
+    await click("五组更新 1 轮");
+    await until("保留评估摘要");
+    assert.match(content(),/-261\.26601/);
+    await click("保留评估摘要");
+    await click("重置五组");
+    assert.ok(query('table[aria-label=多种子摘要]'));
+    await toggle('table[aria-label=多环境采集矩阵] button');
+    assert.match(content(),/第 1 行 · 环境 0/);
     assert.equal(app.lab.sessionsCreated,0);
   } finally {
     await app.close();

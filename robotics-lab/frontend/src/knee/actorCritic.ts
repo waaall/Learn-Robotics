@@ -9,7 +9,7 @@ export const methods = ["reinforce","mc","td"] as const;
 export type Method = typeof methods[number];
 export const names = { reinforce: "REINFORCE", mc: "MC 基线", td: "TD(0)" };
 const targets: Target[] = ["mc","td"];
-const criticSeed = (seed: number) => seed + 3;
+export const criticSeed = (seed: number) => seed + 3;
 
 export class FrozenExperiment {
   readonly training;
@@ -73,6 +73,6 @@ export function comparison(seed: number) {
 }
 
 export function checkpoint(runs: JointTrainer[]) {
-  return runs.map(run=>({ ...policyRecord(run.policy), mode: run.mode, loss: run.last?.value?.loss }));
+  return runs.map(run=>({ ...policyRecord(run.policy), mode: run.mode, name:names[run.mode], loss: run.last?.value?.loss }));
 }
 export type Checkpoint = ReturnType<typeof checkpoint>;

@@ -19,7 +19,7 @@ export function frozenPolicy(params: Float64Array, noise?: number[]): Policy {
   };
 }
 
-export function policyRecord(trainer: PolicyTrainer) {
+export function policyRecord(trainer: Pick<PolicyTrainer,"rounds"|"steps"|"params"|"config">) {
   const { rounds, steps } = trainer;
   const params = trainer.params.slice();
   const policy = frozenPolicy(params);

@@ -1,6 +1,6 @@
-// 第 10 课闭环评估：只复制 Actor 参数，回放与统计使用同一批观测。
+// 第 10–11 课闭环评估：只复制 Actor 参数，回放与统计使用同一批观测。
 import { useMemo, useState } from "react";
-import { names, type Checkpoint } from "./actorCritic";
+import type { PolicyRecord } from "./policyEvaluation";
 import { fmt, HoldCriterion, pct } from "./Controls";
 import { actor, torqueOf } from "./gaussian";
 import { pulse } from "./model";
@@ -9,13 +9,17 @@ import { Tail } from "./PolicyTail";
 import { Recorder } from "./Recorder";
 import { cases, continuous } from "./training";
 
-export function JointReplay({history}:{history:Checkpoint[]}) {
+type ReplaySet = (PolicyRecord & {name:string})[];
+
+export function JointReplay({history,section="06",pair=[2,1]}:{
+  history:ReplaySet[]; section?:string; pair?:[number,number];
+}) {
   const [at,choose] = useState(history.length-1);
   const [disturbed,disturb] = useState(false), [sampled,sample] = useState(false);
-  const [left,setLeft] = useState(2), [right,setRight] = useState(1), [start,select] = useState(0);
+  const [left,setLeft] = useState(pair[0]), [right,setRight] = useState(pair[1]), [start,select] = useState(0);
   const records = history[at];
   const rows = useMemo(()=>{
-    const trials = records.map(r=>({name:names[r.mode],steps:r.steps,
+    const trials = records.map(r=>({name:r.name,steps:r.steps,
       ...policyTrials(i=>sampled?frozenPolicy(r.params,assessmentNoise(i)):r.policy,disturbed)}));
     return [...trials,{name:"连续 PD",steps:0,...policyTrials(()=>continuous,disturbed)}];
   },[records,sampled,disturbed]);
@@ -23,7 +27,7 @@ export function JointReplay({history}:{history:Checkpoint[]}) {
   const a = trace(left), b = trace(right);
   return <>
     <section className="panel kn-analysis">
-      <div className="kn-row"><h3>06　冻结 Actor，检查末段控制</h3>
+      <div className="kn-row"><h3>{section}　冻结 Actor，检查末段控制</h3>
         <label>对照检查点　<select value={at} onChange={e=>choose(+e.target.value)}>
           {history.map((h,i)=><option value={i} key={i}>第 {h[0].rounds} 轮</option>)}</select></label>
       </div>
@@ -64,7 +68,7 @@ export function JointReplay({history}:{history:Checkpoint[]}) {
           {records.map(r=>{
             const base = torqueOf(actor(r.params,s).mu);
             const changed = torqueOf(actor(r.params,{...s,dq:s.dq+delta}).mu);
-            return <span key={r.mode}>{names[r.mode]}　{fmt(base,4)} → {fmt(changed,4)} N·m，变化 {fmt(changed-base,4)} N·m</span>;
+            return <span key={r.name}>{r.name}　{fmt(base,4)} → {fmt(changed,4)} N·m，变化 {fmt(changed-base,4)} N·m</span>;
           })}
           <span>此处始终关闭探索，只试算当前力矩。局部响应不能代替整段停稳检验。</span>
         </div>;

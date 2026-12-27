@@ -1,6 +1,7 @@
 """强化学习课程：从离散决策与膝关节反馈控制过渡到动作估值和连续策略优化。"""
 
 from .rl_actor_critic import actor_critic
+from .rl_gae import gae
 from .rl_lesson import example, lesson
 
 INTRO = {"title": "OpenAI Spinning Up · 状态、策略、回报和 MDP",
@@ -864,9 +865,9 @@ def policy():
 
 def reinforcement_course():
     lessons = [introduction(), dynamics(), returns(), learning(), coverage(), network(), backprop(), dqn(),
-               policy(), actor_critic(LIMITS, G1_SOURCE)]
+               policy(), actor_critic(LIMITS, G1_SOURCE), gae(LIMITS, G1_SOURCE)]
     for i, item in enumerate(lessons):
         item["prerequisites"] = lessons[i - 1]["title"] if i else "基础代数，无需强化学习经验"
     return dict(id="reinforcement-learning", title="强化学习与人形机器人运动控制",
-                subtitle="从离散决策到连续力矩与 Actor-Critic", level="入门", robot="小车与单自由度膝关节",
+                subtitle="从离散决策到连续力矩与广义优势估计", level="入门", robot="小车与单自由度膝关节",
                 description="从离散决策过渡到关节仿真，分析运动、奖励与策略更新的关系。", lessons=lessons)

@@ -85,15 +85,19 @@ export class Critic {
     }
   }
 
-  fit(rows: PolicyStep[], mode: Target) {
+  fit(rows: PolicyStep[], mode: Target | Float64Array) {
+    if (!rows.length || (typeof mode!=="string" && mode.length!==rows.length))
+      throw new RangeError("价值目标与有效步必须一一对应");
     const before = this.params.slice(), gradient = new Float64Array(before.length);
     const h = new Float64Array(criticDefaults.width);
     let loss = 0;
-    for (const row of rows) {
+    for (const [i,row] of rows.entries()) {
       const f = row.frame;
       const x = features(f.before,f.step);
       const value = predict(before,x,h);
-      const target = mode==="mc" ? row.future : successor(row,before,this.gamma).td;
+      // 外部目标按采集顺序冻结；MC 与一步 TD 保留原来的计算顺序。
+      const target = typeof mode!=="string" ? mode[i] :
+        mode==="mc" ? row.future : successor(row,before,this.gamma).td;
       const error = value-target;
       loss += 0.5*error**2;
       backward(before,x,h,error,gradient);

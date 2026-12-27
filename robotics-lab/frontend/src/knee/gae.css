@@ -1,0 +1,43 @@
+/* 第 11 课用正负柱显示评分翻转，用矩阵列区分独立环境，颜色之外保留数值及事件。 */
+.ga-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:18px; }
+.ga-two > * { min-width:0; }
+.ga-two .chart-caption, .ga-two .series-legend { flex-wrap:wrap; }
+.ga-controls { display:grid; gap:14px; }
+.ga-horizon { margin:0; background:var(--wash); padding:15px; border-radius:5px; }
+.ga-horizon figcaption { font-weight:600; }
+.ga-bars { position:relative; display:flex; height:212px; margin:8px 0 24px; }
+.ga-bars::before { content:""; position:absolute; width:100%; top:50%; height:1px; background:#a5bcc7; }
+.ga-bars button { flex:1; position:relative; min-width:0; background:transparent; border:none; border-radius:4px; padding:0; }
+.ga-bars button[aria-pressed=true], .ga-bars button:hover { background:rgba(41,115,138,.09); }
+.ga-bars i { position:absolute; width:58%; left:21%; background:currentColor; border-radius:2px; }
+.ga-bars b, .ga-bars span { position:absolute; left:50%; transform:translateX(-50%); font:600 11px/18px ui-monospace,Menlo,monospace; }
+.ga-bars span { top:100%; color:var(--muted); }
+.ga-bars button[aria-pressed=true] span { text-decoration:underline 2px; color:var(--a); }
+.ga-table { max-height:295px; }
+.ga-table thead th { position:sticky; top:0; }
+.ga-cancel { color:var(--muted); text-decoration:line-through; background:var(--wash); }
+.ga-weights { display:flex; overflow:hidden; border-radius:4px; }
+.ga-weights span { overflow:hidden; white-space:nowrap; text-align:center; color:white; font:600 12px/29px ui-monospace,Menlo,monospace; background:var(--a); }
+.ga-weights span:nth-child(even) { background:#416682; }
+.ga-weights span:last-child { background:var(--b); }
+.ga-switch button { white-space:nowrap; }
+.ga-details summary { color:var(--a); cursor:pointer; font-weight:600; }
+.ga-details .kn-row { margin-block:12px; }
+.kn-scroll .ga-grid :is(th,td) { padding:3px; text-align:center; border:0; }
+.ga-grid button { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; width:100%; gap:4px 12px;
+  border:1px solid transparent; background:var(--wash); color:var(--ink); border-radius:3px; padding:9px; font-size:12px; }
+.ga-grid strong { font:600 13px ui-monospace,Menlo,monospace; }
+.ga-grid button[data-event=true] { background:#fff1df; color:#904511; }
+.ga-grid button[data-wrong=true] { background:#fbe0df; color:#932931; }
+.ga-grid button[data-wrong=true] strong::before { content:"≠ "; }
+.ga-grid button[aria-pressed=true], .ga-grid button:hover { border-color:var(--a); box-shadow:inset 0 0 0 1px var(--a); }
+.ga-grid em { font:600 11px sans-serif; color:var(--a); }
+@container bench (max-width: 960px) {
+  .ga-two { grid-template-columns:minmax(0,1fr); }
+}
+@container bench (max-width: 550px) {
+  .ga-horizon { padding:10px; }
+  .ga-bars button:nth-child(n+6) { display:none; }
+  .ga-bars b { font-size:10px; }
+  .ga-grid button { min-width:126px; }
+}

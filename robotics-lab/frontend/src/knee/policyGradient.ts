@@ -13,7 +13,7 @@ export type PolicyConfig = typeof policyDefaults;
 export const inputCount = 1 + encode(initial()).length;
 
 // 两个仿射输出共享观测。均值权重随机初始化，初始探索尺度与状态无关。
-function initialize({ seed, sigma }: PolicyConfig) {
+export function initialize({ seed, sigma }: PolicyConfig) {
   const draw = random(seed);
   const params = new Float64Array(inputCount * 2);
   for (let i = 1; i < inputCount; i++) params[i] = (2*draw()-1)*0.05;
@@ -69,14 +69,21 @@ export function fixedLoss(params: Float64Array, row: PolicyStep) {
   return -row.weight * logDensity(row.u, mu, sigma);
 }
 
+// 同起点分组采样与后续评分分离。第 11 课只需要原始轨迹与回报。
+export function collectTrajectories(params: Float64Array, config: PolicyConfig, reset: () => number, draw: () => number) {
+  return Array.from({length:config.groups},()=>{
+    const start = initial(reset()*resetRange.maxAngle, (2*reset()-1)*resetRange.maxSpeed);
+    return Array.from({length:config.paths},()=>collect(params,start,draw,config.gamma));
+  });
+}
+
 function sampleBatch(params: Float64Array, config: PolicyConfig, reset: () => number, draw: () => number) {
-  const { groups, paths, gamma, baseline } = config;
+  const { groups, paths, baseline } = config;
   const count = groups * paths;
   const gradient = new Float64Array(params.length);
   let steps = 0, failures = 0, limits = 0, totalSigma = 0, totalReturn = 0;
-  const trajectories = Array.from({length: groups}, () => {
-    const start = initial(reset()*resetRange.maxAngle, (2*reset()-1)*resetRange.maxSpeed);
-    const group = Array.from({length: paths}, () => collect(params, start, draw, gamma));
+  const trajectories = collectTrajectories(params,config,reset,draw);
+  for (const group of trajectories) {
     assignWeights(group, baseline);
     for (const path of group) {
       totalReturn += path[0].future;
@@ -88,8 +95,7 @@ function sampleBatch(params: Float64Array, config: PolicyConfig, reset: () => nu
         addGradient(gradient, row, count);
       }
     }
-    return group;
-  });
+  }
   return { trajectories, before: params.slice(), gradient, count, steps, failures,
     meanReturn: totalReturn/count, meanSigma: totalSigma/steps, near: limits/steps };
 }

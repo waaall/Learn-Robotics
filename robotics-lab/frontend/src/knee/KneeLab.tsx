@@ -5,6 +5,7 @@ import { Learning } from "./Learning";
 import { useState } from "react";
 import { NetworkLab } from "./NetworkLab";
 import { BackpropLab } from "./BackpropLab";
+import { GaeLab } from "./GaeLab";
 import { ActorCriticLab } from "./ActorCriticLab";
 import { PolicyLab } from "./PolicyLab";
 import { DqnLab } from "./DqnLab";
@@ -30,5 +31,6 @@ export function KneeLab({ mode, score, setScore }: {
     {mode === "dqn" && <DqnLab />}
     {mode === "policy" && <PolicyLab />}
     {mode === "actor-critic" && <ActorCriticLab />}
+    {mode === "gae" && <GaeLab />}
   </section>;
 }

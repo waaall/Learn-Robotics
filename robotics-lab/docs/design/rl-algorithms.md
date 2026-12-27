@@ -4,7 +4,7 @@
 
 **课程规划。** 沿用第 04 课的人形膝关节仿真：大腿固定，小腿在重力下摆动。策略每 20 ms 决策一次，仿真每 2 ms 积分一次。关节角 $q$ 第一次经过目标 $q^*$ 时，若角速度 $\dot q$ 还很大，下一步就可能越过目标。以下分别从状态分辨率、力矩选择和策略决策间隔内的反馈控制分析超调原因。
 
-第 05–08 课保留 $-8$ 到 $+8$ N·m 的九档力矩，研究动作价值估计。第 09–13 课改为同一范围内的连续力矩。第 14 课再让策略给出位置参考，由快速反馈环计算力矩。第 05–10 课已实现，后续课时为设计方案。代码节选只展示关键计算。
+第 05–08 课保留 $-8$ 到 $+8$ N·m 的九档力矩，研究动作价值估计。第 09–13 课改为同一范围内的连续力矩。第 14 课再让策略给出位置参考，由快速反馈环计算力矩。第 05–11 课已实现，后续课时为设计方案。代码节选只展示关键计算。
 
 ## 阶段二 · 从表格到神经网络
 
@@ -710,30 +710,106 @@ if mode != "reinforce":
 
 作为工程对照，[RSL-RL v1.0.2](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/modules/actor_critic.py#L113-L126)分别调用动作采样、确定性推理与价值估计。[Unitree G1 训练环境](https://github.com/unitreerobotics/unitree_rl_gym/blob/276801e46c5d433564f24658bac64f254b7d2d4b/legged_gym/envs/g1/g1_env.py#L60-L88)在特权观测中增加机身线速度，位置控制模式下由[关节 PD](https://github.com/unitreerobotics/unitree_rl_gym/blob/276801e46c5d433564f24658bac64f254b7d2d4b/legged_gym/envs/base/legged_robot.py#L291-L302)把位置偏移和反馈换算为力矩。本课保留直接力矩接口。第 11 课再讨论多步 TD 误差的组合。
 
-### 11 · 轨迹采集与 GAE
+### 11 · 轨迹采集与广义优势估计（GAE）
 
-**制动对后续多个决策步的影响。** 广义优势估计（GAE）把未来的 TD 误差按距离加权。设 $m_t$ 表示本批下一条记录是否仍属于同一环境的同一回合。$V_{\rm old}$ 和各步误差都使用采集时的价值网络。[GAE 原论文](https://arxiv.org/pdf/1506.02438)
+[打开实验](http://localhost:18320/#rl-gae) · [讲义与六个代码算例](../../src/robotics_lab/rl_gae.py) · [多种子与采集长度验证](../validation/rl-gae.md)
+
+**01 · 第 7 步的评分随评价长度改变。** 冻结第 09 课初始 Actor，使用第 10 课独立训练 100 轮的 MC Critic。首批第 1 组轨迹 1 的第 7 步，施加 +1.69561 N·m 后角速度由 0.5887 变为 0.7182 rad/s。第 8 步施加 −4.23257 N·m，速度又变为 −0.1432 rad/s。先用第 7 步的实际奖励和后继预测评价，再逐步增加后续奖励。
+
+**02 · 从一步到多步。** 令 $V_t$ 表示采集时的冻结预测。页面第 7 步对应 $t=6$。在同一回合内，每将预测起点往后移一步，就多使用一次实际奖励。到达任务终点时，末项价值取零。
 
 $$
-\hat A_t=\delta_t+\gamma\lambda m_t\hat A_{t+1},\qquad
-\hat R_t=V_{\rm old}(x_t)+\hat A_t.
+\begin{aligned}
+G_t^{(1)}&=r_{t+1}+\gamma V_{t+1},\\
+G_t^{(2)}&=r_{t+1}+\gamma(r_{t+2}+\gamma V_{t+2}),\\
+G_t^{(n)}&=\sum_{k=0}^{n-1}\gamma^k r_{t+k+1}+\gamma^n V_{t+n}.
+\end{aligned}
 $$
 
-例如 $\gamma=0.99,\lambda=0.95$，20 步后那一次误差的权重为 $(0.99\times0.95)^{20}\approx0.29$。在 50 Hz 策略下对应 0.4 秒。若决策改为 100 Hz 而折扣参数不变，0.4 秒对应 40 步，权重降到约 0.086。
+减去同一个起始价值，得到多步优势。前两步 TD 误差按相同起点折扣，正负两项 $\gamma V_{t+1}$ 相互抵消。每多加一步都发生同样的抵消。
+
+$$
+\begin{aligned}
+\delta_t+\gamma\delta_{t+1}
+&=r_{t+1}+\gamma V_{t+1}-V_t+\gamma r_{t+2}+\gamma^2 V_{t+2}-\gamma V_{t+1}\\
+&=G_t^{(2)}-V_t,\\
+\hat A_t^{(n)}&=G_t^{(n)}-V_t=\sum_{k=0}^{n-1}\gamma^k\delta_{t+k}.
+\end{aligned}
+$$
+
+代入第 7–9 步的误差 +4.76985、−12.96067、+9.53820。只看一步得到 +4.76985，再加上第二项乘 0.92 得 −7.15396，第三项乘 $0.92^2$ 后累加得 +0.91917。三个数使用同一初始状态与动作，改变的是后续实际奖励和末端预测的分工。
+
+**03 · 从等比权重推导 GAE。** 给定一段长度为 $H$ 的连续记录。先留出总权重 1，每次分配剩余部分的 $1-\lambda$，最长估计接收剩余全部权重。前 $H-1$ 项各自写成两个相邻幂之差，求和即可验证总和为 1。
+
+$$
+w_n=\begin{cases}
+(1-\lambda)\lambda^{n-1},&1\le n<H,\\
+\lambda^{H-1},&n=H,
+\end{cases}
+\qquad
+\sum_{n=1}^{H}w_n=\sum_{n=1}^{H-1}(\lambda^{n-1}-\lambda^n)+\lambda^{H-1}=1.
+$$
+
+五步示例取 $\lambda=0.8$，权重依次为 20%、16%、12.8%、10.24%、40.96%。把多步优势逐项展开，第一个误差在全部长度中出现，第二个只出现在长度至少为 2 的项里。一般地，第 $k+1$ 个误差前的系数是原折扣 $\gamma^k$ 乘所有长度至少为 $k+1$ 的混合权重之和 $\lambda^k$。[GAE 原论文，式 10–16](https://arxiv.org/pdf/1506.02438#page=4)
+
+$$
+\hat A_t=\sum_{n=1}^{H}w_n\hat A_t^{(n)}
+=\sum_{k=0}^{H-1}\gamma^k\delta_{t+k}\sum_{n=k+1}^{H}w_n
+=\sum_{k=0}^{H-1}(\gamma\lambda)^k\delta_{t+k}.
+$$
+
+取出首项，剩下的部分提出 $\gamma\lambda$，括号中就是下一时刻到同一片段末尾的优势。逆序计算每个误差只需一次。第 7 步起取三步，$\gamma=0.92,\lambda=0.95$：
+
+$$
+\hat A_t=4.76985+0.874(-12.96067+0.874\times9.53820)\approx0.72823.
+$$
+
+点击「使用全部剩余步」，评价长度变为 94。$\lambda=0$ 得一步 TD，$\lambda=1$ 得原回报减起始估值。若改为提前切段，后者还含批尾价值预测。
+
+**04 · 检验偏差与方差。** 固定第 7 步状态与首步动作，多次抽样后续动作，用独立的配对分支均值作为优势参考。令 $X$ 为一次评分，$\mu=\mathbb E[X]$。在差值中加减 $\mu$，交叉项因 $\mathbb E[X-\mu]=0$ 消失。
+
+$$
+\mathbb E[(X-A)^2]=\mathbb E[(X-\mu)^2]+(\mu-A)^2.
+$$
+
+默认的 4096 对分支给出参考优势 +3.41972，配对标准误 0.08783。另取 1024 条后续轨迹，$\lambda=0.95$ 的样本均值为 +7.64092，标准差 11.20161。对比单条原轨迹的 −7.4280，区分单次评分和平均趋势。
+
+完整 MC 评分的条件均值与真实优势相差 $V^\pi(s)-V_{\rm old}(s)$。固定状态后，该项与当前动作无关，按第 10 课的基线推导，对期望策略梯度的贡献为零。多步自举还引入依赖动作的后继预测误差。评分均方误差、梯度偏差与最终控制误差需要分别测量。
+
+**05–06 · 采集、重置与逆序递推。** [采集矩阵](../../frontend/src/knee/gaeBuffer.ts)每行一个批内时刻，每列一个环境。分开保存重置前的后继观测与新初态。用 $b_t$ 决定是否自举，用 $c_t$ 决定是否继续传播本批同回合的优势。[Gymnasium 时限说明](https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/)
+
+| 转移 | 自举 b | 传播 c |
+|---|---:|---:|
+| 同一回合内的连续记录 | 1 | 1 |
+| 越界或完成规定的 100 步 | 0 | 0 |
+| 外部提前重置，任务本可继续 | 1 | 0 |
+| 采集批尾，任务仍继续 | 1 | 0 |
+
+$$
+\delta_t=r_{t+1}+\gamma b_t V_{\rm old}(s_{t+1})-V_{\rm old}(s_t),\qquad
+\hat A_t=\delta_t+\gamma\lambda c_t\hat A_{t+1},\qquad
+\hat R_t=V_{\rm old}(s_t)+\hat A_t.
+$$
 
 ```python
-# 各量按 [时间, 环境] 排列；后继价值使用重置前的观测。
-delta = reward + gamma * (~terminated) * next_value - value
+# 每个张量均按时间行、环境列对齐。任务终点和外部提前重置分开记录。
+bootstrap = ~(failed | task_end)
+propagate = bootstrap & ~external_reset
+propagate[-1] = False
+delta = reward + gamma * bootstrap * next_value - old_value
 adv = torch.zeros_like(delta)
 carry = torch.zeros_like(delta[0])
 for t in reversed(range(len(delta))):
-    # 终止和截断都切断跨回合传播，批尾的 carry 从零开始。
-    same_episode = ~(terminated[t] | truncated[t])
-    carry = delta[t] + gamma * lam * same_episode * carry
+    carry = delta[t] + gamma * lam * propagate[t] * carry
     adv[t] = carry
+target = old_value + adv
 ```
 
-**对照。** $\lambda=0$ 只看一步，更依赖价值预测；$\lambda=1$ 时，完整终止轨迹上的 $\hat R_t$ 等于折扣回报，通常波动更大。截断和批次收满时仍需自举。若修改重置后第一帧的奖励，前一回合优势也跟着变，说明递推跨过了重置点。若不同环境互相影响，检查是否在递推前就把两轴展平。
+环境 3 在第 4 行之后提前重置，给第 5 行的奖励加 5，正确递推不会改变第 4 行。若错误地跨回合传播，第 4 行相对同一故障下未修改的记录多出 $0.92\times0.95\times5=4.37$。只有逐列完成逆推之后，才将时间与环境两轴展平。
+
+**07–08 · 五组真实更新与闭环回放。** 以 0、0.5、0.8、0.95、1 为五组 λ。沿用第 10 课的起点折扣，把 $\gamma^t\hat A_t$ 作为策略权重，$\hat R_t$ 作为价值目标，两者冻结后再应用独立的 Adam。协议 A 采完整任务轨迹；协议 B 每环境采固定步数，保留跨批的状态与任务时钟。前者用两端复现 MC 与 TD，后者检验自举和更新频率。两种协议采样预算不同，比较时同时记录轮数、步数、回报、角差和停稳数。
+
+工程对照：[Unitree G1 配置](https://github.com/unitreerobotics/unitree_rl_gym/blob/276801e46c5d433564f24658bac64f254b7d2d4b/legged_gym/envs/g1/g1_config.py#L83-L101)继承[基础参数](https://github.com/unitreerobotics/unitree_rl_gym/blob/276801e46c5d433564f24658bac64f254b7d2d4b/legged_gym/envs/base/legged_robot_config.py#L170-L190)中的 $\gamma=0.99,\lambda=0.95$ 和每环境 24 步。另可对读 RSL-RL v3.1.0 的[批尾估值](https://github.com/leggedrobotics/rsl_rl/blob/v3.1.0/rsl_rl/algorithms/ppo.py#L158-L163)和[逆序计算](https://github.com/leggedrobotics/rsl_rl/blob/v3.1.0/rsl_rl/storage/rollout_storage.py)。本课保留原单膝折扣和直接力矩控制，只在训练时计算优势。第 12 课再引入新旧策略密度比。
 
 ### 12 · PPO 裁剪与优化
 
