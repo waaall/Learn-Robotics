@@ -129,7 +129,7 @@ export function App() {
   const lesson =
     course?.lessons.find((l) => l.id === selected) || course?.lessons[0];
   const intro = lesson?.adapter === "line-cart" && lesson.mode === "loop";
-  const kneeLearning = lesson?.adapter === "knee-joint" && lesson.mode === "mdp";
+  const guidedLesson = lesson?.adapter === "knee-joint" && ["mdp", "ppo"].includes(lesson.mode);
   const progress = lesson ? progressKey(lesson) : selected;
   const index = course?.lessons.findIndex((l) => l.id === lesson?.id) ?? 0;
   const session = system?.session,
@@ -511,7 +511,7 @@ export function App() {
                 LESSON {String(index + 1).padStart(2, "0")}
               </p>
               <h1>{lesson?.title || "正在加载课程"}</h1>
-              <p>{kneeLearning ? lesson.question : lesson?.summary}</p>
+              <p>{guidedLesson ? lesson.question : lesson?.summary}</p>
             </div>
             <div className="lesson-actions">
               <div className="lesson-navigation" aria-label="切换课时">
@@ -547,7 +547,7 @@ export function App() {
                   theory?.focus({ preventScroll: true });
                 }}
               >
-                {kneeLearning ? "完整讲义 ↓" : "原理与操作步骤 ↓"}
+                {guidedLesson ? "完整讲义 ↓" : "原理与操作步骤 ↓"}
               </button>
               <button
                 className={`button completion ${completed.includes(progress) ? "done" : ""}`}
@@ -718,7 +718,7 @@ export function App() {
               )}
             </section>
             )}
-            {lesson && !intro && (kneeLearning ? (
+            {lesson && !intro && (guidedLesson ? (
               <details className="q-manual">
                 <summary>完整讲义 · 数学推导、Python 算例、操作步骤与来源</summary>
                 <Theory lesson={lesson} />

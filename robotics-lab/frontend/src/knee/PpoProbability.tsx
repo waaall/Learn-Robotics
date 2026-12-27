@@ -7,6 +7,7 @@ import type { ScoredStep } from "./gaeBuffer";
 import { distributionProbe, importance, lottery, repeats } from "./ppoProbe";
 import { standard, type Gaussian } from "./ppoObjective";
 import { Bells } from "./PpoPlots";
+import { Prediction } from "./PpoGuide";
 
 export function ImportanceLab() {
   const [config,set]=useState(lottery);
@@ -32,6 +33,10 @@ export function ImportanceLab() {
       <button className="button" onClick={()=>set({...lottery,n:config.n,seed:config.seed,old:[69,30,1]})}>稀有动作 C</button>
       <button className="button" onClick={()=>set(lottery)}>恢复三动作算例</button>
     </div>
+    <Prediction key={stats.ratios[2]} prompt="动作 C 的新旧概率比与 1 相比"
+      options={["小于 1", "等于 1", "大于 1"]} correct={Math.sign(stats.ratios[2] - 1) + 1}
+      result={<>新概率 {pct(stats.current[2])} 除以旧概率 {pct(stats.old[2])}，得到 {fmt(stats.ratios[2],4)}。
+        本次抽到 C 共 {stats.counts[2]} 次。切换样本数，比较重复试验的标准差。</>} />
     <div className="kn-scroll"><table aria-label="离散重加权">
       <thead><tr><th>动作</th><th>旧 p</th><th>新 q</th><th>比值 q / p</th><th>评价 f</th><th>新期望分项 q f</th><th>首次抽到</th><th>加权贡献</th></tr></thead>
       <tbody>{stats.old.map((p,i)=><tr key={i}><th>{String.fromCharCode(65+i)}</th>
@@ -111,6 +116,10 @@ export function KlLab({item}:{item:ScoredStep}) {
         </div>
       </div>
     </div>
+    <Prediction prompt="同一动作处的密度相等，能否据此判定两个分布重合？"
+      options={["可以", "不能"]} correct={1}
+      result={<>单点密度只约束一个位置。当前 ρ = {fmt(rho,5)}，旧到新 KL = {fmt(report.exact,5)} nat。
+        分别点击「与旧策略重合」和「同点等密度」，比较两项读数。</>} />
     <div className="kn-costs">
       <div>所选动作 ρ<strong>{rho<1e-4 || rho>1e4?rho.toExponential(2):fmt(rho,5)}</strong></div>
       <div>KL（旧 ‖ 新）<strong>{fmt(report.exact,5)}</strong></div>

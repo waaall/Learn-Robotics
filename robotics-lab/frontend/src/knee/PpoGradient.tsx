@@ -6,6 +6,7 @@ import { inputCount, policyDefaults } from "./policyGradient";
 import { evaluateItem, standard } from "./ppoObjective";
 import { branches, examples, inspectGradient, trace } from "./ppoProbe";
 import { demoBatches, frozenBatch, protocol } from "./ppoTraining";
+import { Prediction } from "./PpoGuide";
 
 const features=["偏置","角差","速度","上一力矩"];
 export function Parameter({index,choose}:{index:number;choose:(i:number)=>void}) {
@@ -61,6 +62,10 @@ export function GradientLab() {
         {[.0001,.001,.01].map(n=><option key={n}>{n}</option>)}</select></label>
       <span>Adam 学习率 {policyDefaults.lr}</span>
     </div>
+    {g.v.flat && <Prediction key={index + ":" + pass}
+      prompt="当前单项进入平坦区。整批 Adam 更新后，该动作的密度比一定保持不变吗？"
+      options={["一定不变", "仍可能变化"]} correct={1}
+      result="其他样本可以通过共享参数影响这条记录，Adam 也保留了历史矩。比较下表的单项 SGD、整批 SGD 和单项 Adam。"/>}
     <div className="kn-scroll"><table aria-label="四条梯度分叉">
       <thead><tr><th>路径</th><th>梯度范数</th><th>所选参数变化</th><th>下一步 ρ</th><th>ρ 变化</th></tr></thead>
       <tbody>{forks.map(({name,next,norm,v})=><tr key={name}><th>{name}</th><td>{fmt(norm,6)}</td>

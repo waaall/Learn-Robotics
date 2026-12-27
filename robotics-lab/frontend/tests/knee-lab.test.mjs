@@ -14,9 +14,9 @@ async function openKnee() {
   const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae", "ppo"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode,
-    concepts: Array.from({ length: mode === "mdp" ? 6 : 1 }, (_, i) =>
+    concepts: Array.from({ length: mode === "ppo" ? 29 : mode === "mdp" ? 6 : 1 }, (_, i) =>
       ({ title: "膝关节" + i, text: "说明", formula: "q_" + i })),
-    examples: (mode === "mdp" ? [1, 2] : [0]).map(conceptIndex =>
+    examples: (mode === "ppo" ? [3, 8, 11, 16, 18, 24, 27] : mode === "mdp" ? [1, 2] : [0]).map(conceptIndex =>
       ({ title: "算例" + conceptIndex, code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex })),
     steps: [], observations: [], sources: [],
   }));
@@ -441,6 +441,86 @@ test("第 11 课多步展开、采集、逆推、梯度与跨协议摘要独立"
   }
 });
 
+test("第 12 课的十步引导复用完整推导，模式切换保留实验读数", async () => {
+  const app = await openKnee();
+  const { click, query, toggle } = app;
+  try {
+    for (let i = 0; i < 10; i++) await click("下一课");
+    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
+    assert.equal(query(".q-manual").open, false);
+    const manual = query("#lesson-theory");
+    const formulas = node => [...node.querySelectorAll(".formula annotation")].map(el => el.textContent);
+    const examples = node => [...node.querySelectorAll(".theory-example h4")].map(el => el.textContent);
+    assert.equal(formulas(manual).length, 29);
+    assert.equal(examples(manual).length, 7);
+    await click("取决于优势");
+    assert.match(query(".pp-prediction [role=status]").textContent, /1\.00000/);
+    await click("第 10 批");
+    assert.equal(query(".pp-prediction [role=status]"), null);
+    const selected = query("#ppo-sample .kn-math").textContent;
+    const all = [], code = [];
+    const list = query(".pp-menu").querySelectorAll("button");
+    assert.equal(list.length, 10);
+    for (const button of list) {
+      await app.flush(() => button.click());
+      const units = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
+      assert.equal(units.length, 1);
+      assert.equal(button.getAttribute("aria-current"), "step");
+      all.push(...formulas(units[0]));
+      code.push(...examples(units[0]));
+    }
+    assert.deepEqual(all, formulas(manual));
+    assert.deepEqual(code, examples(manual));
+    await click("自由实验");
+    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 10);
+    await toggle("#ppo-sample .pp-brief button");
+    assert.equal(query("#ppo-sample .kn-math").textContent, selected);
+    await click("查看原理与推导");
+    assert.ok(query("#ppo-sample .pp-notes details").open);
+    await click("完整讲义");
+    assert.ok(query(".q-manual").open);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 12 课回看不重复计算，续算从最新检查点开始，重置只作用于本组", async () => {
+  const app = await openKnee();
+  const { click, query, until } = app;
+  try {
+    for (let i = 0; i < 10; i++) await click("下一课");
+    await click("固定批次");
+    await click("计算至第 8 次");
+    const read = () => query("table[aria-label=六种固定批次优化]").textContent;
+    const eighth = read();
+    await click("回看第 4 次");
+    assert.notEqual(read(), eighth);
+    const position = () => query(".pp-checkpoints [role=status]").textContent;
+    assert.match(position(), /已计算至第 8 次.*当前查看第 4 次/);
+    await click("自由实验");
+    await click("五组更新 1 轮");
+    await until("保留评估摘要");
+    await click("引导学习");
+    assert.match(position(), /已计算至第 8 次.*当前查看第 4 次/);
+    await click("计算第 9 次更新");
+    assert.match(position(), /已计算至第 9 次.*当前查看第 9 次/);
+    await click("回看第 8 次");
+    assert.equal(read(), eighth);
+    await click("重置六组");
+    assert.match(position(), /已计算至第 0 次/);
+    assert.match(query(".pp-counters").textContent, /已训练 1 轮/);
+    await click("闭环评估");
+    assert.match(query("#ppo-replay table").textContent, /768/);
+    await click("均未停稳");
+    assert.match(query("#ppo-replay .pp-prediction [role=status]").textContent, /判断正确/);
+    await app.toggle("#ppo-replay input[type=checkbox]");
+    assert.equal(query("#ppo-replay .pp-prediction [role=status]"), null);
+    assert.match(query(".pp-counters").textContent, /已训练 1 轮/);
+  } finally {
+    await app.close();
+  }
+});
+
 test("第 12 课的密度、梯度、固定批次与五组训练彼此独立",async()=>{
   const app=await openKnee();
   const {click,until,content,query}=app;
@@ -448,6 +528,7 @@ test("第 12 课的密度、梯度、固定批次与五组训练彼此独立",as
     for(let i=0;i<10;i++) await click("下一课");
     await until("第 10 批");
     assert.match(content(),/1\.449430/);
+    await click("自由实验");
     await click("稀有动作 C");
     assert.match(query('table[aria-label=离散重加权]').textContent,/50\.0000/);
     await click("第 10 批");
@@ -455,7 +536,7 @@ test("第 12 课的密度、梯度、固定批次与五组训练彼此独立",as
     await click("代入实验 01");
     await click("同点等密度");
     assert.match(query('table[aria-label=四条梯度分叉]').textContent,/1\.345526/);
-    await click("查看第 4 次");
+    await click("计算至第 4 次");
     const fixed=()=>query('table[aria-label=六种固定批次优化]').textContent;
     assert.match(fixed(),/0\.10804/);
     const before=fixed();

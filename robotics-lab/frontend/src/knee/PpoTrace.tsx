@@ -1,5 +1,5 @@
 // 从真实采样记录读出动作和密度。批次与更新次数可切换，手动试算不写入参数。
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { fmt, pct, Slider } from "./Controls";
 import { policyDefaults } from "./policyGradient";
 import { evaluateItem, standard, surrogate } from "./ppoObjective";
@@ -7,6 +7,7 @@ import { examples, trace } from "./ppoProbe";
 import { demoBatches, firstCheck, frozenBatch, protocol, type FrozenBatch } from "./ppoTraining";
 import { Bells, ClipPlot } from "./PpoPlots";
 import { ImportanceLab, RatioLab, KlLab } from "./PpoProbability";
+import { PpoUnit, Prediction } from "./PpoGuide";
 import { GradientLab, Parameter } from "./PpoGradient";
 
 function FirstStep({data}:{data:FrozenBatch}) {
@@ -34,7 +35,7 @@ function FirstStep({data}:{data:FrozenBatch}) {
   </section>;
 }
 
-function Clipping({advantage,ratio}:{advantage:number;ratio:number}) {
+function Clipping({advantage,ratio,source}:{advantage:number;ratio:number;source:string}) {
   const sampleA=2, sampleR=1.4;
   const [a,adjust]=useState(sampleA), [r,move]=useState(sampleR), [epsilon,width]=useState(standard.epsilon);
   // 代入大优势或极端比值后保留滑轨范围，拖动时不改变刻度。
@@ -46,6 +47,7 @@ function Clipping({advantage,ratio}:{advantage:number;ratio:number}) {
   }
   const terms=surrogate(r,a,{rule:"ppo",epsilon});
   const lo=1-epsilon,hi=1+epsilon;
+  const reversed = surrogate(r, -a, { rule: "ppo", epsilon });
   const slopes=[-1,1].map(sign=>surrogate(r+sign*1e-8,a,{rule:"ppo",epsilon}).slope);
   return <section className="kn-analysis panel">
     <h3>05　裁剪区间与取小值的作用</h3>
@@ -61,6 +63,8 @@ function Clipping({advantage,ratio}:{advantage:number;ratio:number}) {
           <button className="button" onClick={()=>move(lo)}>下折点</button>
           <button className="button" onClick={()=>move(hi)}>上折点</button>
         </div>
+        <p className="kn-note">可代入的记录：{source}，Â = {fmt(advantage, 4)}，ρ = {fmt(ratio, 5)}。
+          代入时保留上方设置的 ε。</p>
       </div>
     </div>
     <div className="kn-row">
@@ -69,6 +73,10 @@ function Clipping({advantage,ratio}:{advantage:number;ratio:number}) {
         <button className="button" key={value+":"+point} onClick={()=>{width(standard.epsilon);setPoint(value,point);}}>
           Â {value} · ρ {fmt(point,1)}</button>))}
     </div>
+    {a !== 0 && r !== lo && r !== hi && <Prediction key={[a,r,epsilon].join(":")}
+      prompt="若只将优势反号，PPO 在此处的斜率会怎样？"
+      options={["变为零", "保留非零斜率"]} correct={reversed.flat ? 0 : 1}
+      result={<>按反号后的优势 {fmt(-a, 4)} 取较小值，斜率为 {fmt(reversed.slope, 4)}。点击「优势反号」核对曲线。</>} />}
     <div className="kn-costs">
       <div>ρ Â<strong>{fmt(terms.raw,4)}</strong></div><div>clip(ρ) Â<strong>{fmt(terms.bounded,4)}</strong></div>
       <div>取小值 L<strong>{fmt(terms.objective,4)}</strong></div>
@@ -82,8 +90,37 @@ function Clipping({advantage,ratio}:{advantage:number;ratio:number}) {
   </section>;
 }
 
-export function PpoTrace() {
-  const [number,setNumber]=useState(1), [pass,update]=useState(1);
+// 密度比超出区间后，按真实优势和分支判断平坦项。点击分组可定位一条代表记录。
+function RatioBreakdown({ data, ratios, select }: {
+  data: FrozenBatch; ratios: Float64Array; select: (index: number) => void;
+}) {
+  const groups = [
+    { name: "区间内", count: 0, index: -1 },
+    { name: "越界 · 平坦", count: 0, index: -1 },
+    { name: "越界 · 保留斜率", count: 0, index: -1 },
+  ];
+  ratios.forEach((ratio, i) => {
+    const term = surrogate(ratio, data.batch[i].advantage);
+    const group = groups[!term.outside ? 0 : term.flat ? 1 : 2];
+    if (!group.count) group.index = i;
+    group.count++;
+  });
+  const outside = groups[1].count + groups[2].count;
+  return <div className="pp-breakdown">
+    <div className="kn-row"><b>本批密度比 · ρ 越界 {outside} / {ratios.length}（{pct(outside / ratios.length)}）</b>
+      <span className="kn-note">选择分组，定位一条对应记录</span></div>
+    <div className="pp-bar" aria-hidden="true">
+      {groups.map(g => <span key={g.name} style={{ flex: g.count }} />)}
+    </div>
+    <div className="pp-segments">{groups.map(g =>
+      <button key={g.name} disabled={!g.count} onClick={() => select(g.index)}>
+        {g.name} <b>{g.count}</b> 条
+      </button>)}</div>
+  </div>;
+}
+
+export const PpoTrace = memo(function PpoTrace() {
+  const [number,setNumber]=useState(demoBatches[0]), [pass,update]=useState(1);
   const [index,select]=useState(protocol.columns);
   const data=useMemo(()=>frozenBatch(number),[number]);
   const history=useMemo(()=>trace(data,protocol.passes),[data]);
@@ -91,20 +128,26 @@ export function PpoTrace() {
   const item=data.batch[index],{row}=item;
   const v=evaluateItem(item,state.params,standard);
   const key=[number,pass,index].join("-");
+  const source = `第 ${number} 批 · 第 ${item.time} 行 · 环境 ${item.env} · ${pass ? "更新 " + pass + " 次后" : "更新前"}`;
   return <>
+    <PpoUnit id="sample">
     <section className="kn-analysis panel">
       <div className="kn-row">
         <h3>01　同一个力矩，更新前后的密度</h3>
         <div className="kn-switch pp-switch">{demoBatches.map(n=><button key={n} aria-pressed={number===n} onClick={()=>{
-          setNumber(n);update(n===1?1:2);select(protocol.columns);
+          setNumber(n);update(n===demoBatches[0]?1:2);select(protocol.columns);
         }}>第 {n} 批</button>)}</div>
       </div>
       <div className="pp-two">
         <Bells old={row.output} current={v.output} u={row.u}/>
         <div className="pp-stack">
-          <p>沿用第 11 课定长采集，种子 {policyDefaults.seed}。固定本批 {d.count} 条动作与优势，执行整批 PPO 更新。
-            第 {item.time} 行环境 {item.env}，任务第 {row.frame.step} 步，原动作力矩 {fmt(row.frame.torque,4)} N·m，优势 {fmt(item.advantage,4)}。</p>
-          <Slider label="本批已更新次数" min={0} max={protocol.passes} step={1} value={pass} onChange={update}/>
+          <p>在原动作 u 处，将当前策略的密度除以采集时的密度，得到密度比 ρ。图中两个圆点对应同一个已执行的力矩。</p>
+          <span className="kn-note">{source}　任务第 {row.frame.step} 步 · 种子 {policyDefaults.seed}</span>
+          <div className="kn-row pp-sample">
+            <span>原动作力矩 <b>{fmt(row.frame.torque,4)} N·m</b></span>
+            <span>优势 Â <b>{fmt(item.advantage,4)}</b></span>
+          </div>
+          <Slider label="回看更新次数（0 为更新前）" min={0} max={protocol.passes} step={1} value={pass} onChange={update}/>
           <div className="kn-row">
             <Slider label="批内行号" min={1} max={protocol.length} step={1} value={item.time}
               onChange={t=>select((t-1)*protocol.columns+item.env)}/>
@@ -113,25 +156,26 @@ export function PpoTrace() {
           </div>
         </div>
       </div>
+      <Prediction key={number + ":" + index} prompt="预测：回到更新前，这条动作的密度比 ρ 为多少？"
+        options={["0", "1", "取决于优势"]} correct={1}
+        result={<>原动作未变。更新前两份参数相同，ρ = {fmt(history[0].d.ratios[index], 5)}；
+          首次更新后，ρ = {fmt(history[1].d.ratios[index], 5)}。移动回看滑块可核对。</>} />
       <div className="kn-math">
         <span>旧 ln π = {fmt(item.oldLog,6)}　当前 ln π = {fmt(v.log,6)}　ρ = exp(当前 − 旧) = {fmt(v.ratio,6)}</span>
         <b>{v.flat?"位于裁剪平坦区 · 下一次单项策略梯度为零":v.outside?"比值越界 · 仍保留修正梯度":"比值在区间内 · 使用原目标"}</b>
       </div>
-      <div className="kn-costs">
-        <div>ρ 越界<strong>{d.outside} / {d.count}</strong></div>
-        <div>进入平坦区<strong>{d.flat} / {d.count}</strong></div>
-        <div>越界仍保留梯度<strong>{d.outside-d.flat}</strong></div>
-        <div>越界比例<strong>{pct(d.outside/d.count)}</strong></div>
-      </div>
-      <div className="kn-row"><span>定位本批越界样本</span>{examples(data,d.ratios).map(([name,i])=>
-        <button key={name} className="button" onClick={()=>select(i)}>{name}</button>)}</div>
-      <p className="kn-note">首次更新前所有比值为 1。首批原始优势均为负。切到第 10 批并更新两次，可查看正、负优势的四类越界记录。此前各批按第 11 课训练，每批更新一次。</p>
+      <RatioBreakdown data={data} ratios={d.ratios} select={select} />
+      {d.outside > 0 ? <div className="kn-row"><span>定位本批越界样本</span>{examples(data,d.ratios).map(([name,i])=>
+        <button key={name} className="button" onClick={()=>select(i)}>{name}</button>)}</div> :
+        <p>当前检查点没有密度比越界的样本。调整回看次数，再比较越界与平坦区的数量。</p>}
+      <p className="kn-note">首次更新前所有比值为 1。首批原始优势均为负。切到第 {demoBatches[1]} 批并回看第 2 次更新后，可查看正、负优势的四类越界记录。此前各批按第 11 课训练，每批更新一次。</p>
     </section>
-    <ImportanceLab/>
-    <RatioLab key={"ratio"+key} item={item} initial={v.output}/>
-    <FirstStep data={data}/>
-    <Clipping advantage={item.advantage} ratio={v.ratio}/>
-    <GradientLab/>
-    <KlLab key={"kl"+key} item={item}/>
+    </PpoUnit>
+    <PpoUnit id="importance"><ImportanceLab /></PpoUnit>
+    <PpoUnit id="ratio"><RatioLab key={"ratio"+key} item={item} initial={v.output} /></PpoUnit>
+    <PpoUnit id="first"><FirstStep data={data} /></PpoUnit>
+    <PpoUnit id="clip"><Clipping advantage={item.advantage} ratio={v.ratio} source={source} /></PpoUnit>
+    <PpoUnit id="gradient"><GradientLab /></PpoUnit>
+    <PpoUnit id="kl"><KlLab key={"kl"+key} item={item} /></PpoUnit>
   </>;
-}
+});

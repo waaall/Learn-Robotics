@@ -1,7 +1,5 @@
 // 第 04 课的分步任务只读取实验记录。原理、代码和思考题复用正式讲义。
 import { useState, type ReactNode } from "react";
-import type { Lesson } from "../types";
-import { LessonConcept } from "../widgets";
 import { degrees, fmt, target } from "./Controls";
 import { KneeFigure } from "./KneeFigure";
 import { knee, period, torques } from "./model";
@@ -14,22 +12,6 @@ export const stages = [
   { id: "compare", title: "训练对照", concepts: [4] },
   { id: "diagnose", title: "末段诊断", concepts: [5] },
 ] as const;
-
-export function Notes({ lesson, stage }: { lesson: Lesson; stage: typeof stages[number] }) {
-  return <div className="q-notes with-examples">
-    {stage.concepts.map(i => {
-      const concept = lesson.concepts[i];
-      if (!concept) return null;
-      return <details key={i}>
-        <summary><span>原理 {i + 1}</span>{concept.title}
-          {lesson.examples?.some(e => e.conceptIndex === i) && <small>含 Python 算例</small>}
-        </summary>
-        <LessonConcept lesson={lesson} index={i} inline />
-        {stage.id === "diagnose" && <p className="kn-callout">练习：{lesson.exercise}</p>}
-      </details>;
-    })}
-  </div>;
-}
 
 const choices = {
   zero: "固定选择 0 N·m",

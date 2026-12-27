@@ -4,27 +4,13 @@ import type { Lesson } from "../types";
 import type { Score } from "./Controls";
 import type { Source } from "./coverage";
 import { ComparisonActions, EvaluationControls, TrainingActions } from "./LearningControls";
-import { InitialPolicy, Notes, stages } from "./LearningGuide";
+import { InitialPolicy, stages } from "./LearningGuide";
 import { Assessment, ProgressChart } from "./LearningResults";
 import { Recorder } from "./Recorder";
 import { Diagnosis, SettleMap } from "./SettleMap";
 import { UpdatePanel } from "./UpdatePanel";
 import { useLearning, type LearningSession } from "./useLearning";
-import "./learning.css";
-
-function ModeSwitch({ guided, change }: { guided: boolean; change: (guided: boolean) => void }) {
-  return <div className="q-modes" role="group" aria-label="第 04 课学习模式">
-    <button aria-pressed={guided} onClick={() => change(true)}>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12" /></svg>
-      引导学习
-    </button>
-    <button aria-pressed={!guided} onClick={() => change(false)}>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3m4 0h9M2 14h9m4 0h3" />
-        <circle cx="7" cy="6" r="2" /><circle cx="13" cy="14" r="2" /></svg>
-      自由实验
-    </button>
-  </div>;
-}
+import { ConceptNotes, ModeSwitch } from "./LessonTools";
 
 // 时间轴与诊断使用同一条冻结轨迹。改变策略或评估条件后，之前的判定不再适用。
 function Playback({ lab, guided, top }: {
@@ -52,7 +38,7 @@ export function Learning({ lesson, score, publish }: {
   const [guided, setGuided] = useState(true);
   const [index, setIndex] = useState(0);
   const stage = stages[index];
-  const notes = guided && <Notes key={stage.id} stage={stage} lesson={lesson} />;
+  const notes = guided && <ConceptNotes key={stage.id} indices={stage.concepts} lesson={lesson} exercise={stage.id === "diagnose"} />;
   const top = useRef<HTMLDivElement>(null);
   const evaluation = useRef<HTMLDivElement>(null);
   const playback = useRef<HTMLDivElement>(null);

@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { TimeSeries } from "../timeseries";
 import { fmt, pct } from "./Controls";
+import { knee, metrics, withinLimits } from "./model";
+import type { Trace } from "./Recorder";
+import { Jump, Prediction } from "./PpoGuide";
 import { JointReplay } from "./JointReplay";
 import { policyDefaults } from "./policyGradient";
 import { measureTraining, protocol, standardIndex, trainingSchemes, trainingSet } from "./ppoTraining";
@@ -9,18 +12,39 @@ import { useRounds } from "./useRounds";
 
 const replayPair:[number,number]=[standardIndex(trainingSchemes),trainingSchemes.findIndex(s=>s.rule==="ratio" && !s.once)];
 type Saved={seed:number;round:number;cells:string[]};
-function Training({seed,reset,saved,save}:{seed:number;reset:(s:number)=>void;saved:Saved[];save:(s:Saved)=>void}) {
-  const [runs]=useState(()=>trainingSet(seed));
-  const {run,history,goal,pause}=useRounds(()=>measureTraining(runs),n=>{
-    for(let i=0;i<n;i++) for(const r of runs) r.train();
-  },2);
-  const current=history.at(-1)!,round=current[0].rounds;
+
+export function usePpoTraining() {
+  const [saved, remember] = useState<Saved[]>([]);
+  const [runs, setRuns] = useState(() => trainingSet(policyDefaults.seed));
+  const [version, restart] = useState(0);
+  const { run, history, goal, pause, reset: clear } = useRounds(() => measureTraining(runs), n => {
+    for (let i = 0; i < n; i++) for (const r of runs) r.train();
+  }, 2);
+  const current = history.at(-1)!;
+  const round = current[0].rounds;
+  const seed = runs[0].config.seed;
+  // 实验 09 重置时，只清除本组优化器、轨迹与回放选择；跨种子摘要保留。
+  function reset(nextSeed: number) {
+    const fresh = trainingSet(nextSeed);
+    setRuns(fresh);
+    clear(measureTraining(fresh));
+    restart(n => n + 1);
+  }
+  function save(s: Saved) {
+    remember(old => [...old.filter(v => v.seed !== s.seed || v.round !== s.round), s]);
+  }
+  return { seed, history, current, round, goal, run, pause, reset, saved, save, version };
+}
+
+type Session = { session: ReturnType<typeof usePpoTraining> };
+
+export function PpoTrainingLab({ session }: Session) {
+  const { seed, history, current, round, goal, run, pause, reset, saved, save } = session;
   const times=history.map(h=>h[0].rounds);
   const series=(read:(r:typeof current[number])=>number|undefined)=>current.map(({name},i)=>({
     name,values:history.map(h=>read(h[i])),
   }));
-  return <>
-    <section className="kn-analysis panel">
+  return <section className="kn-analysis panel">
       <div className="kn-row"><h3>09　五种策略独立采集与训练</h3>
         <span role="status">五组已训练 {round} 轮{goal?" / "+goal:""}</span>
       </div>
@@ -58,14 +82,41 @@ function Training({seed,reset,saved,save}:{seed:number;reset:(s:number)=>void;sa
         <tbody>{saved.map(s=><tr key={s.seed+"-"+s.round}><th>{s.seed} · {s.round}</th>
           {s.cells.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody>
       </table></div>}
-    </section>
-    {!goal && <JointReplay history={history} section="10" pair={replayPair}/>}
-  </>;
+      {!goal && round > 0 && <div className="kn-row">
+        <span>当前每组已采 {current[0].steps} 步，已保存 {history.length} 个评估检查点。</span>
+        <Jump to="replay">检查第 {round} 轮的闭环表现 →</Jump>
+      </div>}
+    </section>;
 }
 
-export function PpoTrainingLab() {
-  const [session,set]=useState({seed:policyDefaults.seed,id:0});
-  const [saved,remember]=useState<Saved[]>([]);
-  return <Training key={session.id} seed={session.seed} reset={seed=>set({seed,id:session.id+1})}
-    saved={saved} save={s=>remember(old=>[...old.filter(v=>v.seed!==s.seed||v.round!==s.round),s])}/>;
+// 答案来自当前选中的两条轨迹；切换初态、检查点或采样方式后重新判定。
+function CompareTail({ a, b }: { a: Trace; b: Trace }) {
+  const left = metrics(a.frames), right = metrics(b.frames);
+  function outcome({ frames }: Trace) {
+    if (frames.at(-1)!.terminated) return "越界终止";
+    const tail = frames.slice(-knee.holdSteps).map(f => withinLimits(f.after));
+    const angle = tail.some(s => !s.angle), speed = tail.some(s => !s.speed);
+    if (angle && speed) return "角差、角速度均超限";
+    return angle ? "角差超限" : speed ? "角速度超限" : "停稳";
+  }
+  return <Prediction prompt="按当前初态的末段记录，哪些轨迹满足停稳判据？"
+    options={["均未停稳", "仅 A", "仅 B", "两条均停稳"]}
+    correct={Number(left.settled) + 2 * Number(right.settled)}
+    result={<>A（{a.name}）{outcome(a)}，B（{b.name}）{outcome(b)}。这里判定单个初态，表格中的停稳数汇总全部初态。</>} />;
+}
+
+export function PpoReplay({ session }: Session) {
+  const { history, round, goal, version, pause } = session;
+  if (goal) return <div className="kn-row panel kn-analysis">
+    <p>正在采集训练（{round} / {goal} 轮）。暂停后可检查已保存的策略。</p>
+    <button className="button" onClick={pause}>暂停并查看回放</button>
+  </div>;
+  return <>
+    {!round && <div className="kn-row q-start">当前为第 0 轮初始化策略。可先观察初始表现，或进入实验 09 训练。
+      <Jump to="train">前往重新采集 →</Jump>
+    </div>}
+    <JointReplay history={history} key={version} section="10" pair={replayPair}>
+      {(a,b) => <CompareTail a={a} b={b} />}
+    </JointReplay>
+  </>;
 }

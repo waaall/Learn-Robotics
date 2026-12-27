@@ -10,6 +10,11 @@ export function useRounds<T>(measure:()=>T, train:(n:number)=>void, interval=5) 
     clearTimeout(timer.current);
     setGoal(0);
   }
+  // 更换整组训练器时同步替换首个测量值，避免旧计时器在新训练中发布检查点。
+  function reset(initial:T) {
+    pause();
+    record([initial]);
+  }
   function run(from:number, to:number) {
     if (goal || from>=to) return;
     setGoal(to);
@@ -25,5 +30,5 @@ export function useRounds<T>(measure:()=>T, train:(n:number)=>void, interval=5) 
     }
     timer.current = setTimeout(advance,0);
   }
-  return { history, run, goal, pause };
+  return { history, run, goal, pause, reset };
 }

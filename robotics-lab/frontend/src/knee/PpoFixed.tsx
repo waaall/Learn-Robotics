@@ -4,18 +4,38 @@ import { TimeSeries } from "../timeseries";
 import { fmt, pct, Slider } from "./Controls";
 import { RatioBins } from "./PpoPlots";
 import { demoBatches, fixedSchemes, FixedComparison, frozenBatch, protocol, standardIndex } from "./ppoTraining";
+import { Prediction } from "./PpoGuide";
 
-function Comparison({number,reset}:{number:number;reset:(n:number)=>void}) {
-  const [run]=useState(()=>new FixedComparison(frozenBatch(number)));
-  const [history,save]=useState([run.initial]),[at,seek]=useState(0);
-  const [selected,select]=useState(()=>standardIndex(fixedSchemes));
-  // 回看历史不改变优化器状态。已有检查点只读，不重复更新。
-  function go(target:number) {
-    const rows=[];
-    while(run.pass<target) rows.push(run.advance());
-    if(rows.length) save([...history,...rows]);
-    seek(target);
+const milestones = [protocol.passes, 2 * protocol.passes, 4 * protocol.passes];
+const lastPass = milestones[milestones.length - 1];
+
+function createComparison(number: number) {
+  const run = new FixedComparison(frozenBatch(number));
+  return { run, history: [run.initial], at: 0, selected: standardIndex(fixedSchemes) };
+}
+
+export function useFixedComparison() {
+  const [session, set] = useState(() => createComparison(demoBatches[0]));
+  const { run, history } = session;
+  const latest = history.length - 1;
+
+  // 只向前计算缺少的检查点。拖动回看游标和切换展开方案都不触碰优化器。
+  function advance(target: number) {
+    if (target <= latest || target > lastPass) return;
+    const next = [...history];
+    while (run.pass < target) next.push(run.advance());
+    set({ ...session, history: next, at: target });
   }
+  return {
+    ...session, latest, advance, number: run.data.number,
+    reset: (batch: number) => set(createComparison(batch)),
+    seek: (at: number) => { if (history[at]) set({ ...session, at }); },
+    select: (selected: number) => set({ ...session, selected }),
+  };
+}
+
+export function PpoFixed({ session }: { session: ReturnType<typeof useFixedComparison> }) {
+  const { number, history, latest, at, selected, select, reset, advance, seek } = session;
   const records=history[at], current=records[selected];
   const times=history.map((_,i)=>i);
   const series=(read:(r:typeof current)=>number)=>records.map(({scheme},i)=>({
@@ -23,17 +43,34 @@ function Comparison({number,reset}:{number:number;reset:(n:number)=>void}) {
   }));
   return <section className="kn-analysis panel">
     <div className="kn-row"><h3>08　固定同一批数据，比较六种优化</h3>
-      <label>冻结第　<select value={number} onChange={e=>reset(+e.target.value)}>
+      <label>冻结第　<select aria-label="固定批次编号" value={number} onChange={e=>reset(+e.target.value)}>
         {demoBatches.map(n=><option key={n}>{n}</option>)}</select>　批</label>
       <button className="button" onClick={()=>reset(number)}>重置六组</button>
     </div>
     <p>共用旧策略、Adam 历史矩和 {current.count} 条记录，固定 Critic。GAE 只走一步，其余方案重复使用整批。
-      每次更新后，用当前参数重新计算同一批的诊断，并从相同初态独立评估。</p>
-    <div className="kn-row">
-      <button className="button primary" disabled={at>=16} onClick={()=>go(at+1)}>前进 1 次</button>
-      {[protocol.passes,8,16].map(n=><button className="button" key={n} onClick={()=>go(n)}>查看第 {n} 次</button>)}
-      {run.pass>0 && <Slider label="回看更新" value={at} min={0} max={run.pass} step={1} onChange={seek}/>}
+      切换批次或重置六组会清除本实验的检查点。</p>
+    <div className="pp-checkpoints">
+      <div className="kn-row" role="status">
+        <b>已计算至第 {latest} 次 · 当前查看第 {at} 次</b>
+        <span>{at < latest ? "正在回看，续算从最新参数开始。" : "当前为最新检查点。"}</span>
+      </div>
+      <div className="q-choices">
+        <button className="button primary" disabled={latest >= lastPass} onClick={() => advance(latest + 1)}>
+          {latest < lastPass ? `计算第 ${latest + 1} 次更新` : "已达计算上限"}
+        </button>
+        {milestones.filter(n => n !== latest + 1).map(n => n > latest ?
+          <button className="button" key={n} onClick={() => advance(n)}>计算至第 {n} 次</button> :
+          <button className="button" key={n} disabled={n === at} onClick={() => seek(n)}>回看第 {n} 次</button>)}
+      </div>
+      {latest > 0 && <div className="pp-history">
+        <Slider label="回看更新" value={at} min={0} max={latest} step={1} onChange={seek}/>
+        <button className="kn-link" disabled={at === latest} onClick={() => seek(latest)}>回到最新检查点</button>
+      </div>}
     </div>
+    {at > 0 && <p className="kn-callout">相对第 0 次，{current.scheme.name} 的代理损失变化
+      {" "}<b>{fmt(current.loss - history[0][selected].loss, 5)}</b>，冻结平均回报变化
+      {" "}<b>{fmt(current.result.meanReturn - history[0][selected].result.meanReturn, 4)}</b>。
+      前者取自固定批次，后者来自独立闭环评估。</p>}
     <div className="kn-scroll"><table aria-label="六种固定批次优化">
       <thead><tr><th>方案</th><th>更新</th><th>代理损失</th><th>梯度范数</th><th>参数位移</th><th>解析 KL</th>
         <th>ρ 越界</th><th>平坦</th><th>冻结回报</th><th>RMSE / rad</th><th>停稳率</th></tr></thead>
@@ -63,10 +100,8 @@ function Comparison({number,reset}:{number:number;reset:(n:number)=>void}) {
     </div>
     <p>未裁剪两组也按 ε = 0.2 统计越界。GAE 单次行用无裁剪代理目标复测，不再更新。
       梯度范数对应表中参数的下一步梯度，位移为相对旧参数的欧氏距离。各组损失定义不同，比较控制效果请读冻结回报和停稳率。</p>
+    <Prediction prompt="继续优化这一批时，哪些数据会更新？"
+      options={["旧动作和优势", "当前 Actor 参数与诊断值"]} correct={1}
+      result="旧动作、旧密度与优势保持不变。重新采集从实验 09 开始，使用独立的训练器。" />
   </section>;
-}
-
-export function PpoFixed() {
-  const [session,set]=useState({number:demoBatches[0],id:0});
-  return <Comparison key={session.id} number={session.number} reset={number=>set({number,id:session.id+1})}/>;
 }

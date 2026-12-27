@@ -1,18 +1,19 @@
 // 第 10–12 课闭环评估：只复制 Actor 参数，回放与统计使用同一批观测。
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import type { PolicyRecord } from "./policyEvaluation";
 import { fmt, HoldCriterion, pct } from "./Controls";
 import { actor, torqueOf } from "./gaussian";
 import { pulse } from "./model";
 import { assessmentNoise, assessmentSeed, frozenPolicy, policyTrials } from "./policyEvaluation";
 import { Tail } from "./PolicyTail";
-import { Recorder } from "./Recorder";
+import { Recorder, type Trace } from "./Recorder";
 import { cases, continuous } from "./training";
 
 type ReplaySet = (PolicyRecord & {name:string})[];
 
-export function JointReplay({history,section="06",pair=[2,1]}:{
+export function JointReplay({history,section="06",pair=[2,1],children}:{
   history:ReplaySet[]; section?:string; pair?:[number,number];
+  children?: (a: Trace, b: Trace) => ReactNode;
 }) {
   const [at,choose] = useState(history.length-1);
   const [disturbed,disturb] = useState(false), [sampled,sample] = useState(false);
@@ -25,6 +26,7 @@ export function JointReplay({history,section="06",pair=[2,1]}:{
   },[records,sampled,disturbed]);
   const trace = (i:number)=>({name:rows[i].name,frames:rows[i].runs[start]});
   const a = trace(left), b = trace(right);
+  const selection = [at,disturbed,sampled,left,right,start].join("-");
   return <>
     <section className="panel kn-analysis">
       <div className="kn-row"><h3>{section}　冻结 Actor，检查末段控制</h3>
@@ -48,7 +50,7 @@ export function JointReplay({history,section="06",pair=[2,1]}:{
       <HoldCriterion/>
     </section>
     <Recorder title="同一初态的双轨迹回放" a={a} b={b} secondary="torque"
-      key={[at,disturbed,sampled,left,right,start].join("-")}
+      key={selection}
       controls={<>
         <label>评估初态　<select value={start} onChange={e=>select(+e.target.value)}>
           {cases.map((s,i)=><option key={i} value={i}>{s.q} rad · {s.dq} rad/s</option>)}</select></label>
@@ -74,5 +76,6 @@ export function JointReplay({history,section="06",pair=[2,1]}:{
         </div>;
       }}
     </Recorder>
+    {children && <Fragment key={"review-" + selection}>{children(a,b)}</Fragment>}
   </>;
 }

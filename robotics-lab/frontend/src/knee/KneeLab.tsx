@@ -35,6 +35,6 @@ export function KneeLab({ lesson, score, setScore }: {
     {mode === "policy" && <PolicyLab />}
     {mode === "actor-critic" && <ActorCriticLab />}
     {mode === "gae" && <GaeLab />}
-    {mode === "ppo" && <PpoLab />}
+    {mode === "ppo" && <PpoLab lesson={lesson} />}
   </section>;
 }
