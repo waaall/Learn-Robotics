@@ -1,0 +1,14 @@
+/* 两组实验均对齐坐标轴与读数，窄屏按采样、执行的顺序纵向阅读。 */
+.pi-pair, .pi-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 28px;
+  align-items: center;
+}
+.pi-controls { grid-template-columns: minmax(0, 1fr) minmax(230px, 35%); }
+.pi-pair svg { display: block; width: 100%; max-width: 490px; margin: 4px auto 0; }
+.pi-pair h4 { text-align: center; }
+.pi-pair text { font: 12px ui-monospace, Menlo, monospace; fill: var(--muted); }
+@container bench (max-width: 680px) {
+  .pi-pair, .pi-controls { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}

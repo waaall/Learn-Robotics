@@ -5,6 +5,7 @@ import { Learning } from "./Learning";
 import { useState } from "react";
 import { NetworkLab } from "./NetworkLab";
 import { BackpropLab } from "./BackpropLab";
+import { PolicyLab } from "./PolicyLab";
 import { DqnLab } from "./DqnLab";
 import { Coverage } from "./CoverageLab";
 import type { Source } from "./coverage";
@@ -26,5 +27,6 @@ export function KneeLab({ mode, score, setScore }: {
     {mode === "network" && <NetworkLab />}
     {mode === "backprop" && <BackpropLab />}
     {mode === "dqn" && <DqnLab />}
+    {mode === "policy" && <PolicyLab />}
   </section>;
 }

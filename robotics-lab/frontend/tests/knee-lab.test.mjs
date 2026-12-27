@@ -11,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -222,6 +222,38 @@ test("训练快照独立保留，重置与扰动对照不改变训练步数", as
     assert.equal(snapshotRow(), report);
     assert.notEqual(query(".kn-plot path.kn-a").getAttribute("d"), curve());
     assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 09 课逐项试算、首批更新与重置后的评估对照相互独立", async () => {
+  const app=await openKnee();
+  const {click,query,content,until}=app;
+  try {
+    for(let i=0;i<7;i++) await click("下一课");
+    const samples=()=>query("table[aria-label=同组轨迹的相对评分]").textContent;
+    const start=samples();
+    assert.match(start,/27\.835398/);
+    assert.match(content(),/-3\.461840/);
+    await click("轨迹 3");
+    await click("更新 1 轮");
+    await until("保留所选策略作对照");
+    assert.match(content(),/0\.218690/);
+    assert.match(content(),/与单项优化的局部方向相反/);
+    await click("再训练 10 轮");
+    await until("最新批次");
+    await until("保留所选策略作对照");
+    await click("最新批次");
+    assert.notEqual(samples(),start);
+    await click("首批");
+    assert.equal(samples(),start);
+    await click("保留所选策略作对照");
+    await click("重置训练");
+    assert.match(content(),/已保留：第 11 轮/);
+    assert.equal(query(".pg-settings").disabled,false);
+    assert.equal(samples(),start);
+    assert.equal(app.lab.sessionsCreated,0);
   } finally {
     await app.close();
   }

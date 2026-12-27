@@ -1,0 +1,32 @@
+/* 同一列对应同一个检查点，各物理量用独立纵轴；窄屏保留曲线与当前值。 */
+.pa-history > div {
+  display: grid;
+  grid-template-columns: 145px 75px minmax(0,1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  padding-block: 2px;
+}
+.pa-history strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--b);
+  font: 600 15px ui-monospace, Menlo, monospace;
+}
+.pa-history svg { overflow: visible; width: 100%; height: 60px; cursor: crosshair; }
+.pa-history :is(path,polyline) { vector-effect: non-scaling-stroke; }
+.pa-ticks, .pa-axis { display: flex; justify-content: space-between; }
+.pa-axis { grid-column: 3; }
+.pa-ticks { align-self: stretch; flex-direction: column; align-items: end; font: 12px ui-monospace, Menlo, monospace; }
+@container bench (max-width: 655px) {
+  .pa-history > div { grid-template-columns: 65px minmax(0,1fr); gap: 6px; }
+  .pa-reading {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .pa-ticks { font-size: 11px; }
+  .pa-axis { grid-column: 2; flex-wrap: wrap; gap: 4px; }
+}

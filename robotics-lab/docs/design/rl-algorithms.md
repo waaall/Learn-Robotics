@@ -4,7 +4,7 @@
 
 **课程规划。** 沿用第 04 课的人形膝关节仿真：大腿固定，小腿在重力下摆动。策略每 20 ms 决策一次，仿真每 2 ms 积分一次。关节角 $q$ 第一次经过目标 $q^*$ 时，若角速度 $\dot q$ 还很大，下一步就可能越过目标。以下分别从状态分辨率、力矩选择和策略决策间隔内的反馈控制分析超调原因。
 
-第 05–08 课保留 $-8$ 到 $+8$ N·m 的九档力矩，研究动作价值估计。第 09–13 课改为同一范围内的连续力矩。第 14 课再让策略给出位置参考，由快速反馈环计算力矩。第 05–08 课已实现，后续课时为设计方案。代码节选只展示关键计算。
+第 05–08 课保留 $-8$ 到 $+8$ N·m 的九档力矩，研究动作价值估计。第 09–13 课改为同一范围内的连续力矩。第 14 课再让策略给出位置参考，由快速反馈环计算力矩。第 05–09 课已实现，后续课时为设计方案。代码节选只展示关键计算。
 
 ## 阶段二 · 从表格到神经网络
 
@@ -353,32 +353,247 @@ if updates % sync_interval == 0:
 
 ## 阶段三 · 连续动作、策略优化与位置控制
 
-### 09 · 随机策略与策略梯度
+### 09 · 连续力矩、随机策略与策略梯度
 
-**九档力矩无法直接输出 1 N·m。** 改用连续策略，网络输出高斯均值和对数标准差，采样 $u$，经平滑压缩得到有界动作 $a$。环境再乘力矩上限。连续动作比较概率密度，压缩前后的密度需要按变换的导数换算。
+[打开实验](http://localhost:18320/#rl-policy) · [高斯策略](../../frontend/src/knee/gaussian.ts) · [采样与训练](../../frontend/src/knee/policyGradient.ts) · [单项复算](../../frontend/src/knee/policyProbe.ts) · [多种子验证](../validation/rl-policy.md)
+
+#### 第 86 步：一次制动与连续停稳
+
+复现第 08 课种子 42、原始奖励、50,000 步训练。零位静止起步时，第 86 步开始前角度比目标低 0.00420 rad，角速度为 −0.17698 rad/s。此时小腿还在远离目标。固定这个状态，分别施加三种力矩，20 ms 后恢复原 DQN，根据新观测继续选档。
+
+| 第 86 步力矩 | 一步后角速度 / (rad/s) | 末 15 步绝对角速度峰值 / (rad/s) |
+|---|---:|---:|
+| 2 N·m，原动作 | −0.16509 | 0.20866 |
+| 3 N·m，两档之间 | +0.00027 | 0.25071 |
+| 4 N·m，下一档 | +0.16563 | 0.24841 |
+
+3 N·m 使本步速度几乎归零，随后仍有速度超出 ±0.1 rad/s。三种方案都未通过连续停稳检查。本次替换只检验一个状态下的制动效果。下面从随机权重独立训练连续策略，不给出目标力矩，也不使用 DQN 估值。
+
+#### 概率、频率与概率密度
+
+设随机变量 $U$ 表示压缩前的动作，$u$ 表示某次采到的值。将 4,096 个样本分箱。某箱有 $n$ 个样本，箱宽为 $\Delta u$，则 $n/4096$ 是频率，除以箱宽才是直方图的高度。箱宽缩小一半时，样本数通常也会减少；真正用于比较不同箱宽的是**面积**。
 
 $$
-u\sim\mathcal N(\mu_\theta(x),\sigma_\theta^2(x)),\quad
-a=\tanh u,\quad \tau=\tau_{\rm lim}a,\quad
-\ell=\log p_\theta(u\mid x)-\log(1-a^2).
+P(l\le U<h)=\int_l^h p_U(u)\,du,\qquad
+p_U(u)=\lim_{\Delta u\to0^+}\frac{P(u\le U<u+\Delta u)}{\Delta u}.
 $$
 
-固定一次采样，以 $w$ 表示这次动作相对预期的评分。最小化 $-w\ell$ 时，正评分倾向于提高该样本的对数密度，负评分相反。训练借助[策略梯度](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)改变分布，评估则可固定取 $\tanh\mu$。
+对本课的连续分布，宽度趋近零时区间概率趋近零，密度仍可以很高。例如在密度约为 1.33 的位置，宽度 0.01 的小区间概率约为 0.0133。单个精确数值的概率为零，所以后续比较同一动作在两个分布下的**密度**。
+
+期望是按概率加权的平均值。均值 $\mu$ 描述中心，方差是偏离均值的距离平方的期望，标准差 $\sigma$ 为方差的正平方根。高斯分布由这两个量确定。[NIST 正态分布](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3661.htm)
+
+$$
+\mu=\mathbb E[U],\qquad
+\sigma^2=\mathbb E[(U-\mu)^2],\qquad
+p_U(u)=\frac{1}{\sigma\sqrt{2\pi}}\exp\left(-\frac{(u-\mu)^2}{2\sigma^2}\right).
+$$
+
+从标准正态分布抽取 $z$，令 $u=\mu+\sigma z$。标准正态的均值为 0、方差为 1，所以 $u$ 的均值为 $\mu$，方差为 $\sigma^2$。反过来，$z=(u-\mu)/\sigma$ 表示样本离中心有几个标准差。网页默认 $\mu=0.4,\ \sigma=0.3$，中心密度约 1.32981。拖动滑块时保留同一批 $z$；点击「换一批噪声」则固定参数、改变样本。
+
+#### 一个观测如何产生连续力矩
+
+第 08 课网络输出九个动作价值。本课用一个仿射层输出两个数，直接确定动作分布。输入沿用角度偏差、角速度和上一实际力矩的缩放，加上常数 1，将偏置放在每一行的第一列。两行共八个参数，记为 $\theta=(W_\mu,W_s)$。
+
+$$
+x=\left[1,\frac{q-q^*}{0.2},\frac{\dot q}{2},\frac{\tau_{\rm prev}}{8}\right]^\top,\quad
+\mu=W_\mu x,\quad h=W_s x,\quad s=\operatorname{clip}(h,-4,0.5),\quad \sigma=e^s.
+$$
+
+这里 $s$ 表示对数标准差。取指数保证 $\sigma>0$，限幅防止训练中尺度过小或过大。高斯变量可以取任意实数。双曲正切把它单调压缩到 $(-1,1)$，再乘以本模型的力矩上限。
+
+$$
+a=\tanh u=\frac{e^u-e^{-u}}{e^u+e^{-u}},\qquad
+\tau=\tau_{\rm lim}a,\qquad \tau_{\rm lim}=8\ \mathrm{N{\cdot}m}.
+$$
+
+**手算。** 取 $z=0.5$，代入上方滑块的默认值，$u=0.4+0.3\times0.5=0.55$，得到 $a\approx0.50052$，$\tau\approx4.00416$ N·m。网页显示的是实际抽到的第一个样本，默认 $z\approx0.64869$，故力矩约为 4.26561 N·m。
+
+#### 换元后，密度和面积分别怎样变化
+
+$\tanh$ 的导数为 $1-\tanh^2 u$。例如 $a$ 接近 1 时，相同宽度的 $u$ 区间映射成更窄的动作区间。样本对应关系保持不变，密度随宽度反向缩放。[Haarnoja 等，附录 C](https://arxiv.org/pdf/1801.01290#page=12)
+
+$$
+\begin{aligned}
+p_U(u)\,du&=\pi_\theta(a\mid x)\,da=p_\tau(\tau)\,d\tau,\\
+\pi_\theta(a\mid x)&=\frac{p_U(u)}{1-a^2},\qquad
+p_\tau(\tau)=\frac{\pi_\theta(a\mid x)}{\tau_{\rm lim}}.
+\end{aligned}
+$$
+
+手算样本在三个坐标中的密度依次约为 1.17355、1.56582、0.19573 (N·m)⁻¹。图中橙色区间 $[2,4)$ N·m 对应 $u\in[0.25541,0.54931)$，理论概率约 37.573%。固定第一批噪声，将 $\sigma$ 增大到 1，比较中间区间与两端近限区域的样本数。
+
+自然对数把乘积变为和、除法变为减法。下面的 $\ell$ 是**归一化动作**的对数密度。用于力矩密度时再减 $\ln\tau_{\rm lim}$，这个常数不改变参数梯度。
+
+$$
+\ell=\ln\pi_\theta(a\mid x)
+=-\frac12 z^2-s-\frac12\ln(2\pi)-\ln(1-a^2).
+$$
 
 ```python
-# 每个动作维度独立采样；压缩后对数密度需扣除变换的尺度项。
-dist = torch.distributions.Normal(mu, log_std.exp())
+# 单个动作维度。采样时保存 u 和输入，核算时用当前参数重新计算均值、标准差。
+dist = torch.distributions.Normal(mu, sigma)
 u = dist.sample()
-squash = torch.distributions.transforms.TanhTransform()
-a = squash(u)
-log_prob = (dist.log_prob(u) - squash.log_abs_det_jacobian(u, a)).sum(-1)
+transform = torch.distributions.transforms.TanhTransform()
+a = transform(u)
+torque = torque_limit * a
+log_p = dist.log_prob(u) - transform.log_abs_det_jacobian(u, a)
 ```
 
-**探索方差与动作饱和。** 固定观测，提高标准差，同时看 $u$ 与实际力矩的直方图。若大量样本挤在两端，增大噪声可能让中间力矩更少出现。旧样本保存压缩前的 $u$，重算 `log_prob` 时固定样本、沿动作维求和，用[稳定的变换实现](https://docs.pytorch.org/docs/2.9/distributions.html#torch.distributions.transforms.TanhTransform)计算修正。把限幅后的力矩代回原高斯会算错密度。
+接近饱和时，浮点数中的 $a$ 可能舍入到 ±1。网页直接从 $u$ 计算稳定的对数修正项，避免取零的对数。[PyTorch 2.9 的 TanhTransform](https://docs.pytorch.org/docs/2.9/distributions.html#torch.distributions.transforms.TanhTransform)
+
+#### 从期望回报推导策略梯度
+
+**先看两种结果。** 假设某次决策以概率 $p$ 得到 −6，以概率 $1-p$ 得到 −2。期望 $J=-6p-2(1-p)=-2-4p$，所以 $dJ/dp=-4$。若每次只观察实际发生的一种结果，可以用该结果的回报乘以它的对数概率导数。在 $0<p<1$ 时，两种样本的加权平均恰好给出相同导数：
+
+$$
+p\,(-6)\frac{1}{p}+(1-p)\,(-2)\frac{-1}{1-p}=-4.
+$$
+
+**从一种结果扩展到整条轨迹。** 本课训练目标是起点开始最多 100 步的期望折扣回报，越界当步计入惩罚，此后奖励视为零。这里明确采用有限窗口；第 08 课的 DQN 估计持续任务价值，在记录截断处还会引入后继估值。
+
+$$
+G_t=\sum_{k=t}^{T-1}\gamma^{k-t}r_{k+1},\qquad
+J(\theta)=\mathbb E_\theta[G_0]=\int G_0(\xi)\,p_\theta(\xi)\,d\xi.
+$$
+
+轨迹 $\xi$ 记录初态和实际执行的动作序列，$T$ 是执行步数。初态分布独立于参数，固定初态和动作后，关节运动与奖励都由仿真器确定。根据条件概率乘法，每一步在此前历史给定时的密度进入乘积。即使各步动作并不独立，这个分解仍然成立。
+
+$$
+p_\theta(\xi)=p_0(q_0,\dot q_0)\prod_{t=0}^{T-1}\pi_\theta(a_t\mid x_t),\qquad
+\nabla_\theta\ln p_\theta(\xi)=\sum_{t=0}^{T-1}\nabla_\theta\ell_t.
+$$
+
+因为 $\nabla_\theta\ln p_\theta=(\nabla_\theta p_\theta)/p_\theta$，可以把密度的导数写成密度乘对数密度梯度。在可将求导移入积分的条件下，固定积分中的轨迹，就只需要对它的密度求导：
+
+$$
+\begin{aligned}
+\nabla_\theta J
+&=\int G_0(\xi)\,\nabla_\theta p_\theta(\xi)\,d\xi\\
+&=\int G_0(\xi)\,p_\theta(\xi)\,\nabla_\theta\ln p_\theta(\xi)\,d\xi\\
+&=\mathbb E_\theta\left[G_0\sum_{t=0}^{T-1}\nabla_\theta\ell_t\right].
+\end{aligned}
+$$
+
+最后一步恢复了按当前策略采样的期望形式。浏览器用多条轨迹的平均值估计它，无需对物理积分或越界判断求导。[Williams，REINFORCE](https://doi.org/10.1007/BF00992696) · [策略梯度推导](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+
+#### 从整条轨迹拆出当前动作的评分
+
+给定动作前历史 $H_t$，当前动作的密度积分恒为 1。对这个等式求导：
+
+$$
+\mathbb E[\nabla_\theta\ell_t\mid H_t]
+=\int \pi_\theta(a\mid x_t)\nabla_\theta\ln\pi_\theta(a\mid x_t)\,da
+=\nabla_\theta\int\pi_\theta(a\mid x_t)\,da=0.
+$$
+
+此前的奖励在给定历史时已经确定。它们乘当前对数密度梯度的期望为零，可以从第 $t$ 项中去掉。剩余奖励在 $G_0$ 中从 $\gamma^t$ 开始折扣，而 $G_t$ 中第一项的系数为 1，所以本课保留外层 $\gamma^t$。例如第二个动作对应 $t=1$，其权重从 $\gamma r_2+\gamma^2r_3$ 开始。
+
+$$
+\nabla_\theta J=\mathbb E_\theta\left[\sum_t\gamma^t G_t\nabla_\theta\ell_t\right].
+$$
+
+还可以减去在给定历史时与本次动作抽样无关的基线。本课每轮随机取八个初态，各自独立采四条轨迹。第 $i$ 条轨迹只用**同组其他三条**在同一时间索引上的回报均值作基线，越界后缺失的回报记零，分母保持为 3。给定起点与其他轨迹后，本条的动作分布未变，所减项的期望仍为零。样本有限时，单批的梯度和波动幅度可能改变。
+
+$$
+b_{it}=\frac{1}{K-1}\sum_{j\ne i}G_{jt},\qquad
+w_{it}=\gamma^t(G_{it}-b_{it}),\qquad K=4.
+$$
+
+**核对首批。** 选第 1 组、轨迹 1、首步。该步奖励 −2.32104，从下一步算起的回报约 −50.26383。其余三条的起点回报约为 −62.27592、−82.21560、−84.70599。
+
+$$
+\begin{aligned}
+G_0&\approx -2.32104+0.92\times(-50.26383)=-48.56377,\\
+b_0&\approx(-62.27592-82.21560-84.70599)/3=-76.39917,\\
+w_0&\approx -48.56377-(-76.39917)=+27.83540.
+\end{aligned}
+$$
+
+负的即时奖励和负的轨迹回报，在与同组基线比较后仍可对应正评分。后续各条轨迹的状态已分离，基线只按起点和时间配对，这个均值不能解释为当前状态的精确价值。
+
+#### 对固定的采样动作求导
+
+优化器执行梯度下降，故单项损失取 $L=-w\ell$。求导时固定 $x,u,w$。重新代入策略时，旧动作 $a=\tanh u$ 和修正项保持不动，标准化距离 $z$ 随参数变化。若保持 $z$ 不变再生成 $u$，比较的就会是不同动作。
+
+$$
+z=(u-\mu)e^{-s},\qquad
+\frac{\partial z}{\partial\mu}=-\frac1\sigma,\qquad
+\frac{\partial z}{\partial s}=-z.
+$$
+
+对数密度中 $-z^2/2$ 对 $z$ 的导数为 $-z$。对 $s$ 求导还包括 $-s$ 的导数 $-1$：
+
+$$
+\begin{aligned}
+\frac{\partial L}{\partial\mu}
+&=-w(-z)(-1/\sigma)=-w\frac z\sigma,\\
+\frac{\partial L}{\partial s}
+&=-w\left[(-z)(-z)-1\right]=-w(z^2-1).
+\end{aligned}
+$$
+
+手算令 $z=0.5,\ \sigma=0.3,\ w=2$，得均值梯度 −3.33333、对数标准差梯度 +1.5。若单独用这项做小步梯度下降，均值增大，标准差减小。若 $|z|>1$ 且评分仍为正，第二个梯度会变负，更新方向随之改变。
+
+沿用第 07 课的链式法则，仿射输出对每个权重的导数就是对应输入。限幅外的尺度不再变化，本实现约定在两个折点上也取零导数。
+
+$$
+\frac{\partial L}{\partial W_{\mu j}}=-w\frac z\sigma x_j,\qquad
+\frac{\partial L}{\partial W_{s j}}=-w(z^2-1)x_j\,\mathbf1[-4<h<0.5].
+$$
+
+**真实样本。** 首批第 1 组轨迹 1 的首步，$\mu=0.046119,\ \sigma=0.35,\ z=0.330082$，采得 $u=0.161648$，执行 1.282036 N·m。对数密度 0.102424，单项损失 −2.851004。选择均值偏置，输入为 1：
+
+$$
+\frac{\partial L}{\partial W_{\mu0}}\approx-27.835398\times0.33008159/0.35=-26.251293.
+$$
+
+切换到均值行的角度权重，乘以角度输入 −1.478953，得到 +38.824418。用中心差分核对：仅将选中参数增减 $\varepsilon$，将两次损失之差除以 $2\varepsilon$。不要重新运行环境。
+
+回到均值偏置，只在参数副本上做一次普通梯度下降。学习率 0.001 时，偏置增加 0.026251，采样值到均值的距离缩小，单项损失降到 −3.461840。改为 0.01 时，偏置增加 0.262513，新均值越过样本且距离更大，损失升到 −1.912831。**梯度方向相同，步长会改变结果。**
+
+#### 从一项梯度到一次整批更新
+
+每条轨迹内对实际动作求和，再对 $B=32$ 条轨迹取平均。提前越界的轨迹较短，仍占一个轨迹名额。权重 $w$ 只用于本次反传，在采样参数处，损失的负梯度给出期望回报梯度的样本估计。
+
+$$
+L_{\rm batch}=-\frac1B\sum_{i=1}^{B}\sum_{t=0}^{T_i-1}w_{it}\ln\pi_\theta(a_{it}\mid x_{it}).
+$$
+
+```python
+# 三个轴依次为初态组、同组轨迹、时间；越界后补零，valid 只标记实际执行的步。
+groups, k, horizon = reward.shape
+G = torch.zeros_like(reward)
+future = torch.zeros_like(reward[..., 0])
+for t in reversed(range(horizon)):
+    future = reward[..., t] + gamma * future
+    G[..., t] = future
+baseline = (G.sum(dim=1, keepdim=True) - G) / (k - 1)
+weight = (G - baseline) * gamma ** torch.arange(horizon, device=G.device)
+
+# log_p 用有效记录的输入和所存 u 重算，顺序与选出的评分一致。
+w = weight[valid].detach()
+assert w.shape == log_p.shape
+loss = -(w * log_p).sum() / (groups * k)
+optimizer.zero_grad(set_to_none=True)
+loss.backward()
+optimizer.step()
+```
+
+点击「更新 1 轮」。首步对均值偏置的贡献为 $-26.251293/32\approx-0.820353$，其他项合计 −265.420254，整批梯度约 −266.240607。按第 07 课的 Adam 公式，第一次校正后的矩为 $g$ 和 $g^2$，偏置增加约 0.03。两行权重同时更新，原状态对应的均值变为 0.127402，标准差变为 0.322677。
+
+**换到轨迹 3 的首步。** 该项评分约为 −17.03371，单项均值偏置梯度为 +7.53627，整批梯度却为负。该样本的对数密度从 0.128941 上升到 0.218690。用同一状态和样本切换参数，区分单项优化方向与所有参数共同作用后的结果。
+
+#### 重新采样、训练与冻结评估
+
+每轮只更新一次，再按新策略采集。训练使用 $\tau=8\tanh(\mu+\sigma z)$。确定性评估使用 $\tau=8\tanh\mu$，由于变换单调，它是该力矩分布的中位数，一般与均值不同。切换检查点不改变后续训练的起点。
+
+点击「训练至 100 轮」，对照第 10、25、100 轮。默认种子下，第 10 到 25 轮的确定性平均回报从 −7.850 升至 −7.697，停稳却从 8/8 降到 0/8。零位起步时，第 25 轮末段速度几乎为零，但角度偏差约 +0.06729 rad，已经超出 ±0.03 rad。第 100 轮停稳恢复为 8/8。将同权重采样、连续 PD 和保留的策略分别作为对照，再施加外力。分开记录同一分布的采样波动、不同种子的训练差异和实际控制误差。
+
+本实验使用直接力矩。作为工程对照，[Cassie 双历史控制器](https://arxiv.org/html/2401.16889v1#S5)从命令、参考运动和历史观测与动作计算十个电机位置目标，再经过低通滤波和关节 PD 计算力矩。第 14 课再改变控制接口。当前留一基线要求同一起点能重复采样，且后续各条轨迹已访问不同状态。第 10 课将用 Critic 从当前观测估计后续回报。
 
 ### 10 · Actor-Critic 与时序差分
 
-**即时奖励为负时的正优势。** Actor 决定动作分布，Critic 预测按当前策略继续执行的期望回报 $V_\phi$。用一步奖励和后继估值修正原预期，差值称为时序差分（TD）误差，可近似第 09 课中的评分。
+**即时奖励为负时的正优势。** Actor 决定动作分布，Critic 预测按当前策略继续执行的期望回报 $V_\phi$。用一步奖励和后继估值修正原预期，差值称为时序差分（TD）误差。第 09 课按起点和时间取其他轨迹的平均回报作基线，本课改为按当前状态估计，使用一步 TD 误差近似动作优势。
 
 $$
 y_t=r_{t+1}+\gamma(1-d_t)V_\phi(x_{t+1}),\qquad

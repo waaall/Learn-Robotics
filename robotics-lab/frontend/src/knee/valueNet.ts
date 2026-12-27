@@ -1,6 +1,7 @@
 // 单隐藏层动作价值网络。前向读数、训练和闭环控制共用权重与输入变换。
 import { knee, torques, type State } from "./model";
 import { random } from "./training";
+import { applyAdam } from "./adam";
 import type { Sample } from "./valueSamples";
 
 export const netDefaults = { width: 32, seed: 42, lr: 0.005, batch: 32, weighted: false };
@@ -21,7 +22,7 @@ export function huber(error: number) {
   const magnitude = Math.abs(error);
   return magnitude <= 1 ? 0.5 * error ** 2 : magnitude - 0.5;
 }
-export const adam = { b1: 0.9, b2: 0.999, eps: 1e-8 };
+export { adam } from "./adam";
 
 // 单项诊断与九档训练共用同一套参数位置。每个单元的偏置排在权重之前。
 export function parameterIndex(net: ValueNet, action: number, unit: number) {
@@ -153,15 +154,7 @@ export class ValueNet {
 
   // Adam：每个小批次更新一遍一阶、二阶矩及全部可训练参数。
   private update(g: Float64Array) {
-    const { b1, b2, eps } = adam;
-    this.updates++;
-    const rate = this.options.lr / (1 - b1 ** this.updates);
-    const correction = 1 / (1 - b2 ** this.updates);
-    for (let i = 0; i < g.length; i++) {
-      this.first[i] = b1 * this.first[i] + (1 - b1) * g[i];
-      this.second[i] = b2 * this.second[i] + (1 - b2) * g[i] ** 2;
-      this.params[i] -= rate * this.first[i] / (Math.sqrt(this.second[i] * correction) + eps);
-    }
+    applyAdam(this.params, g, this.first, this.second, ++this.updates, this.options.lr);
   }
 
   epoch(train: Sample[], inspect?: (record: BatchRecord) => void) {

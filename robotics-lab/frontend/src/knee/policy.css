@@ -1,0 +1,22 @@
+/* 策略梯度实验：沿用记录台的青色结果、橙色对照。参数变化与固定样本共用横轴。 */
+.pg-step, .pg-sample, .pg-settings {
+  display: grid;
+  gap: 12px 24px;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) auto;
+}
+.pg-sample { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
+.pg-sample p { margin-top: 6px; overflow-wrap: anywhere; }
+.pg-density { margin: 0; padding: 12px; background: var(--wash); border-radius: 5px; }
+.pg-density figcaption { text-align: center; font-size: 13px; font-weight: 600; }
+.pg-density svg { display: block; width: 100%; margin-top: 8px; }
+.pg-density text { fill: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+.pg-details { min-width: 0; }
+.pg-details summary { color: var(--a); font-size: 14px; font-weight: 600; }
+.pg-details p { margin: 8px 0; }
+.pg-settings { grid-template-columns: repeat(4,minmax(0,1fr)); min-width: 0; border: none; padding: 0; margin: 0; }
+.pg-settings label { display: grid; gap: 5px; color: var(--muted); }
+@container bench (max-width: 730px) {
+  .pg-settings { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .pg-sample { grid-template-columns: minmax(0,1fr); }
+}
