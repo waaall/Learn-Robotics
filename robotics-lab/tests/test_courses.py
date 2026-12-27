@@ -18,7 +18,7 @@ from robotics_lab.panda import HOME, PandaController, solve_ik
 from robotics_lab.physics import load_model, simulate
 
 # 课程地址、课号和实验适配器必须同步更新。新增课时不改变旧地址。
-KNEE_MODES = ("observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy")
+KNEE_MODES = ("observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic")
 RL_MODES = ("loop", *KNEE_MODES)
 
 

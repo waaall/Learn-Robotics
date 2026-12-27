@@ -133,10 +133,18 @@ export class PolicyTrainer {
     return this.pending;
   }
 
-  train(n: number) {
+  train(n: number, advantage?: (row: PolicyStep) => number) {
     if (!Number.isSafeInteger(n) || n < 0) throw new RangeError("训练轮数应为非负整数");
     for (let i = 0; i < n; i++) {
       const batch = this.sample();
+      // 第 10 课可替换评分。保留原留一基线以便对照，外层折扣和整批归一化保持不变。
+      if (advantage) {
+        batch.gradient.fill(0);
+        for (const group of batch.trajectories) for (const path of group) for (const row of path) {
+          row.weight = row.discount * advantage(row);
+          addGradient(batch.gradient, row, batch.count);
+        }
+      }
       applyAdam(this.params, batch.gradient, this.first, this.second, ++this.rounds, this.config.lr);
       this.last = { ...batch, round: this.rounds, first: this.first.slice(),
         second: this.second.slice(), after: this.params.slice() };

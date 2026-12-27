@@ -1,0 +1,16 @@
+/* 状态分支与训练对照：图形并列时共用刻度样式，窄屏先读图再操作。 */
+.ac-two { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: center; }
+.ac-two > *, .ac-focus { min-width: 0; }
+.ac-pending { min-height: 360px; color: var(--muted); }
+.ac-focus { display: grid; gap: 14px; }
+.ac-plot { padding: 12px; background: var(--wash); border-radius: 5px; margin: 0; }
+.ac-plot figcaption { font-size: 13px; font-weight: 600; }
+.ac-plot svg { display: block; width: 100%; margin-top: 8px; }
+.ac-plot text { fill: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+.kn-switch.ac-switch button { padding-inline: 10px; white-space: nowrap; }
+.kn-math.ac-critic { border-color: #d69455; background: #fff6ea; }
+.kn-math.ac-critic b { color: var(--b); }
+@container bench (max-width: 735px) {
+  .ac-two { grid-template-columns: minmax(0,1fr); }
+  .kn-switch.ac-switch button { padding-inline: 5px; }
+}

@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { fmt, HoldCriterion, pct } from "./Controls";
 import { actor, torqueOf } from "./gaussian";
-import { knee, metrics, pulse, type Frame } from "./model";
+import { Tail } from "./PolicyTail";
+import { knee, pulse } from "./model";
 import { assessmentNoise, assessmentSeed, frozenPolicy, policyTrials, type PolicyRecord } from "./policyEvaluation";
 import { Recorder } from "./Recorder";
 import { cases, continuous, defaults } from "./training";
@@ -58,18 +59,6 @@ function History({ records, selected, choose }: {
 function label(r: PolicyRecord) {
   const c = r.config;
   return `第 ${r.rounds} 轮 · ${r.steps} 步 · 种子 ${c.seed} · 学习率 ${c.lr} · 初始 σ ${c.sigma} · ${c.baseline?"组内基线":"无基线"}`;
-}
-
-function Tail({ frames, name }: { frames: Frame[]; name: string }) {
-  const m = metrics(frames);
-  const tail = frames.slice(-knee.holdSteps);
-  const speed = Math.max(...tail.map(f => Math.abs(f.after.dq)));
-  const error = Math.max(...tail.map(f => Math.abs(f.after.q-knee.goal)));
-  return <div>
-    <h4 className={name==="A"?"kn-a":"kn-b"}>{name}　{m.failed?"越界":m.settled?"停稳":"未停稳"} · RMSE {fmt(m.rmse,4)} rad</h4>
-    <p>末 {tail.length} 步最大绝对偏差 {fmt(error,4)} rad{error>knee.angleTol?"（超差）":""}，
-      速度峰值 {fmt(speed,4)} rad/s{speed>knee.speedTol?"（超速）":""}。</p>
-  </div>;
 }
 
 type Props = {

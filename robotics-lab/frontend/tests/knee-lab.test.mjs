@@ -11,7 +11,7 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy"].map(mode => ({
+  const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode, concepts: [{ title: "膝关节", text: "说明", formula: "q" }],
     examples: [{ title: "算例", code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex: 0 }],
@@ -253,6 +253,42 @@ test("第 09 课逐项试算、首批更新与重置后的评估对照相互独�
     assert.match(content(),/已保留：第 11 轮/);
     assert.equal(query(".pg-settings").disabled,false);
     assert.equal(samples(),start);
+    assert.equal(app.lab.sessionsCreated,0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 10 课的单训、后继估值和联合对照互不覆盖",async()=>{
+  const app=await openKnee();
+  const {click,until,content,query}=app;
+  try {
+    for(let i=0;i<8;i++) await click("下一课");
+    assert.match(content(),/44\.1516/);
+    await click("末步");
+    assert.match(content(),/后继项置零/);
+    await click("第 8 步");
+    assert.match(content(),/11\.581917/);
+    await click("单训 1 轮");
+    await until("单训 1 轮");
+    assert.match(content(),/独立拟合 1 轮/);
+    await click("检查 TD");
+    await click("三组更新 1 轮");
+    await until("首轮更新");
+    const scores=()=>query("table[aria-label=三种评分的整批更新]").textContent;
+    const first=scores();
+    assert.match(first,/-35\.02494/);
+    assert.match(first,/-1\.16391/);
+    await click("重置单训");
+    assert.equal(scores(),first);
+    await click("三组更新 1 轮");
+    await until("重置对照");
+    await click("最近更新");
+    assert.notEqual(scores(),first);
+    await click("首轮更新");
+    assert.equal(scores(),first);
+    await click("重置对照");
+    assert.match(content(),/联合对照 0 轮/);
     assert.equal(app.lab.sessionsCreated,0);
   } finally {
     await app.close();

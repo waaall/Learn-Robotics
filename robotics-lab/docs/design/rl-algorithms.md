@@ -4,7 +4,7 @@
 
 **课程规划。** 沿用第 04 课的人形膝关节仿真：大腿固定，小腿在重力下摆动。策略每 20 ms 决策一次，仿真每 2 ms 积分一次。关节角 $q$ 第一次经过目标 $q^*$ 时，若角速度 $\dot q$ 还很大，下一步就可能越过目标。以下分别从状态分辨率、力矩选择和策略决策间隔内的反馈控制分析超调原因。
 
-第 05–08 课保留 $-8$ 到 $+8$ N·m 的九档力矩，研究动作价值估计。第 09–13 课改为同一范围内的连续力矩。第 14 课再让策略给出位置参考，由快速反馈环计算力矩。第 05–09 课已实现，后续课时为设计方案。代码节选只展示关键计算。
+第 05–08 课保留 $-8$ 到 $+8$ N·m 的九档力矩，研究动作价值估计。第 09–13 课改为同一范围内的连续力矩。第 14 课再让策略给出位置参考，由快速反馈环计算力矩。第 05–10 课已实现，后续课时为设计方案。代码节选只展示关键计算。
 
 ## 阶段二 · 从表格到神经网络
 
@@ -591,26 +591,124 @@ optimizer.step()
 
 本实验使用直接力矩。作为工程对照，[Cassie 双历史控制器](https://arxiv.org/html/2401.16889v1#S5)从命令、参考运动和历史观测与动作计算十个电机位置目标，再经过低通滤波和关节 PD 计算力矩。第 14 课再改变控制接口。当前留一基线要求同一起点能重复采样，且后续各条轨迹已访问不同状态。第 10 课将用 Critic 从当前观测估计后续回报。
 
-### 10 · Actor-Critic 与时序差分
+### 10 · Actor-Critic、状态价值与时序差分
 
-**即时奖励为负时的正优势。** Actor 决定动作分布，Critic 预测按当前策略继续执行的期望回报 $V_\phi$。用一步奖励和后继估值修正原预期，差值称为时序差分（TD）误差。第 09 课按起点和时间取其他轨迹的平均回报作基线，本课改为按当前状态估计，使用一步 TD 误差近似动作优势。
+[打开第 10 课](http://localhost:18320/#rl-actor-critic) · [完整算例与训练验证](../validation/rl-actor-critic.md) · [浏览器讲义](../../src/robotics_lab/rl_actor_critic.py)
+
+**01 · 比较条件。** 复现第 09 课首批第 1 组。轨迹 1 第 8 步的角速度从 0.71819 变为 −0.14319 rad/s，力矩为 −4.23257 N·m。回报 −62.67331 高于其他三条的平均值 −106.82490，原评分为 +44.15158。但其余轨迹在动作前的速度都为负。要评价当前动作，需控制动作前状态，再改变首步的选择规则。
+
+步号从 1 显示，公式从 $t=0$ 计时。将剩余步数纳入状态 $s_t=(q_t,\dot q_t,\tau_{t-1},100-t)$。保留原策略只读取前三项的限制，Critic 额外读取剩余步数。对本课的有限时域目标，越界和第 100 步均结束任务，保留当步奖励并令 $m_t=0$，其他情况 $m_t=1$。若仅因采集长度切段而任务仍在继续，应保留后继项。[Gymnasium 的时限说明](https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/)
+
+**02 · 从条件平均到优势。** 若某状态的两种回报为 −2 和 −8，各占 3/4 和 1/4，则平均为 −3.5。把条件换为「固定状态」和「同时固定状态与动作」，分别得到状态价值与动作价值。这里的动作 $a$ 是归一化力矩。
 
 $$
-y_t=r_{t+1}+\gamma(1-d_t)V_\phi(x_{t+1}),\qquad
-\delta_t=y_t-V_\phi(x_t).
+V^\pi(s)=\mathbb E_\pi[G_t\mid s_t=s],\qquad
+Q^\pi(s,a)=\mathbb E_\pi[G_t\mid s_t=s,a_t=a].
 $$
 
-假设制动当步的奖励为 $-1$，当前估值为 $-4$，后继估值为 $-2$，折扣为 0.9。在未终止的情况下，$\delta_t=-1+0.9\times(-2)-(-4)=1.2$。若后继估值改为 $-5$，同样的即时奖励对应 $\delta_t=-1.5$。与 DQN 不同，这里评价的是当前策略，后继项无需枚举全部力矩。
+先按首步动作分组求均值，再按每个动作的概率加权。对于连续动作，区间宽度趋近零，求和变为积分。优势是指定动作相对策略平均值的增量，按同一策略抽样的动作优势平均为零。
+
+$$
+V^\pi(s)=\int_{-1}^1\pi(a\mid s)Q^\pi(s,a)\,da,\quad
+A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s),\quad
+\mathbb E_{a\sim\pi}[A^\pi(s,a)]=0.
+$$
+
+在[配对仿真](../../frontend/src/knee/branches.ts)中，各对独立，同对从第二步起共享标准噪声，力矩按各自的新状态重新计算。先求每对回报差 $D_i$，再估计平均差和标准误，避免把同对的两个回报当作独立样本。
+
+$$
+D_i=G_i^{\rm fixed}-G_i^{\rm policy},\qquad
+\widehat A=\bar D=\frac1N\sum_iD_i,\qquad
+{\rm SE}(\bar D)=\sqrt{\frac{\sum_i(D_i-\bar D)^2}{N(N-1)}}.
+$$
+
+第 8 步取 4096 对，策略均值 −42.18711，固定首步均值 −51.89083，优势约 −9.70372，标准误约 0.09551。单条原回报减去策略均值得 −20.48621，仍包含后续采样的随机影响。第 4 步即时奖励为 −2.70742，但固定首步的平均回报比策略均值高 13.13920。
+
+**03 · 冻结 Actor，独立训练 Critic。** 对每一步反复分支代价较高，可在已采轨迹上拟合一个以状态为输入的价值函数。设 $\mu=\mathbb E[G\mid s]$，在 $G-v$ 中加减 $\mu$，展开平方后交叉项为零：
+
+$$
+\mathbb E[(G-v)^2\mid s]=
+\mathbb E[(G-\mu)^2\mid s]+2(\mu-v)\underbrace{\mathbb E[G-\mu\mid s]}_{0}+(\mu-v)^2.
+$$
+
+第一项与预测 $v$ 无关，最后一项在 $v=\mu$ 时最小。这解释了平方损失拟合条件均值的原因，也解释了为什么估值准确时单次回报仍可能有残差。
+
+[价值网络](../../frontend/src/knee/critic.ts)使用 32 个 ReLU 单元和一个线性输出。末层可输出负值。第 8 步输入为 $( -1.46679,0.35909,0.21195,0.93 )$。
+
+$$
+x=\left(\frac{q-q^*}{0.2},\frac{\dot q}{2},\frac{\tau_{\rm prev}}{8},\frac{100-t}{100}\right),\quad
+z_j=b_j+\sum_i W_{ji}x_i,\quad h_j=\max(0,z_j),\quad V_\phi=c+\sum_j v_jh_j.
+$$
+
+设目标为 $y$，误差 $e=V_\phi-y$。沿用第 07 课的链式法则，对半平方损失逐层求导：
+
+$$
+\ell_V=\tfrac12 e^2,\qquad
+\frac{\partial\ell_V}{\partial c}=e,\qquad
+\frac{\partial\ell_V}{\partial v_j}=e h_j,\qquad
+\frac{\partial\ell_V}{\partial W_{ji}}=e v_j\mathbf1_{z_j>0}x_i.
+$$
+
+初始 $V_\phi=0.11266$，以原回报为标签，$e=62.78598$。第一个单元 $h_1=0.18447$、$v_1=-0.02499$，输出权重梯度约 11.58192，角差权重梯度约 2.30126。中心差分只移动选中权重，固定同一标签。另采训练集，同时训练 MC 与 TD 两份网络，原首批只验证。切换隐藏单元，观察未激活时的导数。
+
+**04 · 从回报递推到一步 TD。** 把本步奖励移出折扣和，剩余项提出一个 $\gamma$。固定状态与本步动作，在后继状态上先求条件均值，再对本步转移求平均，得到 Bellman 关系。
+
+$$
+\begin{aligned}
+G_t&=r_{t+1}+\gamma m_tG_{t+1},\\
+Q^\pi(s,a)&=\mathbb E[r_{t+1}+\gamma m_tV^\pi(s_{t+1})\mid s,a],\\
+V^\pi(s)&=\mathbb E_\pi[r_{t+1}+\gamma m_tV^\pi(s_{t+1})\mid s].
+\end{aligned}
+$$
+
+使用旧网络的后继估值构造目标，称为自举。目标减当前预测得到 TD 误差。若旧网络准确，则给定当前状态与动作后的 TD 误差期望就是优势。令 $\eta=V_{\rm old}-V^\pi$，将近似价值代入即可分离误差来源。[Schulman 等，式 9–10](https://arxiv.org/pdf/1506.02438#page=4)
+
+$$
+y_t=r_{t+1}+\gamma m_tV_{\rm old}(s_{t+1}),\qquad
+\delta_t=y_t-V_{\rm old}(s_t),\qquad
+\delta_t-\delta_t^{V^\pi}=\gamma m_t\eta(s_{t+1})-\eta(s_t).
+$$
+
+初始第 8 步 $\delta=-2.13651+0.92\times0.17689-0.11266\approx-2.08644$。增加后继估值 3，评分增加 2.76，符号翻转。末步 $m_t=0$，同一操作对评分没有影响。
+
+**05 · 三种方案与两条更新路径。** 对固定状态，与本步动作无关的基线可提出积分。对数密度的梯度乘密度得到密度梯度；策略归一化，积分的梯度为零。[策略梯度与基线](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+
+$$
+\mathbb E_{a\sim\pi_\theta}[b(s)\nabla_\theta\log\pi_\theta(a\mid s)]
+=b(s)\nabla_\theta\int\pi_\theta(a\mid s)\,da=0.
+$$
+
+冻结的状态基线不改变期望策略梯度。留一基线还需给定起点与本步之前的信息，其他轨迹的采样独立于当前动作。后继状态却依赖动作，TD 中后继估值的误差可能改变梯度期望。
+
+| 方案 | 策略评分 | 价值目标 |
+|---|---|---|
+| REINFORCE | $G_t-b_t$ | 无价值网络 |
+| MC 基线 | $G_t-V_{\rm old}(s_t)$ | $G_t$ |
+| TD(0) Actor-Critic | $y_t-V_{\rm old}(s_t)$ | $r_{t+1}+\gamma m_t V_{\rm old}(s_{t+1})$ |
+
+沿用第 09 课的起点折扣，令 $w_{it}=\gamma^t\widehat A_{it}$，其中评分按上表选择。$\operatorname{sg}$ 表示保留数值、停止反传。Actor 除以轨迹总数 $B$，Critic 除以有效步数 $M$。TD 只对当前状态预测求导，称为半梯度。
+
+$$
+L_\pi=-\frac1B\sum_{i,t}\operatorname{sg}(w_{it})\log\pi_\theta(a_{it}\mid s_{it}),\qquad
+L_V=\frac1{2M}\sum_{i,t}(V_\phi(s_{it})-\operatorname{sg}(y_{it}))^2.
+$$
 
 ```python
-# 评分只改变策略更新的方向和权重，不接受策略损失的梯度。
-target = reward + gamma * (~terminated) * next_value.detach()
-delta = target - value
-actor_loss = -(log_prob * delta.detach()).mean()
-critic_loss = delta.square().mean()
+# 有效步已展平；后继来自重置前的状态，old_v 与 next_v 均在更新前计算。
+with torch.no_grad():
+    y = G if mode == "mc" else reward + gamma * active * next_v
+    score = G - loo if mode == "reinforce" else y - old_v
+    weight = gamma ** t * score
+actor_loss = -(weight * log_p).sum() / trajectory_count
+if mode != "reinforce":
+    critic_loss = 0.5 * (value - y).square().mean()
 ```
 
-**对照。** 将 $V_\phi$ 与真实轨迹回报叠加，按接近目标、制动、保持三个时段分组。若制动前总是高估，动作可能连续收到负评分。独立双网络中，价值损失拟合固定的 $y_t$，策略损失使用截断梯度的 $\delta_t$，避免通过修改评分来降低策略损失。
+三组重新初始化，分别用新策略采集每一轮轨迹。初始第 8 步的三种权重为 +24.62981、−35.02494、−1.16391。比较单项梯度、其余记录的贡献和两套 Adam 的校正矩。独立拟合的网络与联合训练的参数、随机流都分离。
+
+**06 · 冻结评估。** 仅运行 Actor，将 $8\tanh\mu$ 直接作为力矩指令。检查第 10、25、100 轮的平均回报、末段角差、速度峰值及停稳率。种子 42 第 100 轮 TD 策略从零位起步，末段速度接近零，角差仍为 0.12582 rad，超过 0.03 rad 的容差。换种子复训后再判断该现象是否稳定。
+
+作为工程对照，[RSL-RL v1.0.2](https://github.com/leggedrobotics/rsl_rl/blob/v1.0.2/rsl_rl/modules/actor_critic.py#L113-L126)分别调用动作采样、确定性推理与价值估计。[Unitree G1 训练环境](https://github.com/unitreerobotics/unitree_rl_gym/blob/276801e46c5d433564f24658bac64f254b7d2d4b/legged_gym/envs/g1/g1_env.py#L60-L88)在特权观测中增加机身线速度，位置控制模式下由[关节 PD](https://github.com/unitreerobotics/unitree_rl_gym/blob/276801e46c5d433564f24658bac64f254b7d2d4b/legged_gym/envs/base/legged_robot.py#L291-L302)把位置偏移和反馈换算为力矩。本课保留直接力矩接口。第 11 课再讨论多步 TD 误差的组合。
 
 ### 11 · 轨迹采集与 GAE
 

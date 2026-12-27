@@ -1,6 +1,7 @@
 """强化学习课程：从离散决策与膝关节反馈控制过渡到动作估值和连续策略优化。"""
 
-from textwrap import dedent
+from .rl_actor_critic import actor_critic
+from .rl_lesson import example, lesson
 
 INTRO = {"title": "OpenAI Spinning Up · 状态、策略、回报和 MDP",
          "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro.html"}
@@ -11,24 +12,6 @@ Q_LEARNING = {"title": "Watkins 与 Dayan · Q-learning（1992）",
 G1_ROOT = ("https://github.com/unitreerobotics/unitree_rl_gym/blob/"
            "276801e46c5d433564f24658bac64f254b7d2d4b/")
 G1_SOURCE = G1_ROOT + "legged_gym/envs/"
-
-
-def lesson(mode, title, question, summary, concepts, steps, observations, exercise, *,
-           adapter, sources, examples=None):
-    # 保留已有课时地址；实验对象由适配器决定，不能由旧地址推断。
-    identifier = f"rl-{mode}"
-    item = dict(id=identifier, experiment_id=identifier, adapter=adapter, runtime="browser",
-                mode=mode, status="available", title=title, question=question, summary=summary,
-                concepts=[dict(title=name, text=text, formula=formula) for name, text, formula in concepts],
-                steps=steps, observations=observations, exercise=exercise, sources=sources)
-    if examples:
-        item["examples"] = examples
-    return item
-
-
-def example(index, title, code, note):
-    """示例只说明公式与变量的对应关系，不参与仿真或训练。"""
-    return dict(conceptIndex=index, title=title, code=dedent(code).strip(), note=note)
 
 
 def introduction():
@@ -880,9 +863,10 @@ def policy():
 
 
 def reinforcement_course():
-    lessons = [introduction(), dynamics(), returns(), learning(), coverage(), network(), backprop(), dqn(), policy()]
+    lessons = [introduction(), dynamics(), returns(), learning(), coverage(), network(), backprop(), dqn(),
+               policy(), actor_critic(LIMITS, G1_SOURCE)]
     for i, item in enumerate(lessons):
         item["prerequisites"] = lessons[i - 1]["title"] if i else "基础代数，无需强化学习经验"
     return dict(id="reinforcement-learning", title="强化学习与人形机器人运动控制",
-                subtitle="从离散决策到膝关节连续力矩控制", level="入门", robot="小车与单自由度膝关节",
+                subtitle="从离散决策到连续力矩与 Actor-Critic", level="入门", robot="小车与单自由度膝关节",
                 description="从离散决策过渡到关节仿真，分析运动、奖励与策略更新的关系。", lessons=lessons)
