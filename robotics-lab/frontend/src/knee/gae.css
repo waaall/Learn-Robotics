@@ -3,7 +3,9 @@
 .ga-two > * { min-width:0; }
 .ga-two .chart-caption, .ga-two .series-legend { flex-wrap:wrap; }
 .ga-controls { display:grid; gap:14px; }
-.ga-horizon { margin:0; background:var(--wash); padding:15px; border-radius:5px; }
+.ga-segment { padding:10px 14px; background:var(--wash); }
+.ga-segment .kn-slider { flex:1 1 160px; max-width:420px; }
+.ga-horizon { margin:0; background:var(--wash); padding:15px; border-radius:5px; container: horizon / inline-size; }
 .ga-horizon figcaption { font-weight:600; }
 .ga-bars { position:relative; display:flex; height:212px; margin:8px 0 24px; }
 .ga-bars::before { content:""; position:absolute; width:100%; top:50%; height:1px; background:#a5bcc7; }
@@ -32,12 +34,42 @@
 .ga-grid button[data-wrong=true] strong::before { content:"≠ "; }
 .ga-grid button[aria-pressed=true], .ga-grid button:hover { border-color:var(--a); box-shadow:inset 0 0 0 1px var(--a); }
 .ga-grid em { font:600 11px sans-serif; color:var(--a); }
+
+/* 诊断图与采集矩阵共用行列坐标。重置、奖励影响与故障偏差各有独立标记。 */
+.ga-diagnosis { align-items:start; }
+.ga-impact { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.ga-impact .kn-row { font-size:12px; color:var(--muted); gap:6px; }
+.ga-impact b { color:var(--a); }
+.ga-impact strong { color:#98323a; }
+.ga-impact table { table-layout:fixed; min-width:270px; }
+.pp-unit .ga-impact .kn-scroll :is(td,th) { padding:2px; border:none; text-align:center; }
+.ga-impact th:first-child { width:9%; }
+.ga-impact button {
+  display:grid; justify-content:center; align-content:center;
+  width:100%; min-height:32px; padding:4px 0;
+  font:600 12px/1.5 ui-monospace,Menlo,monospace; color:var(--muted);
+  background:var(--wash); border:1px solid transparent; border-radius:3px;
+}
+.ga-impact button[data-affected=true] { background:#dff3ee; }
+.ga-impact button[data-error=true] { background:#ffeded; }
+.ga-impact button[data-reset=true] { border-bottom:3px solid #b2783f; }
+.ga-impact button[aria-pressed=true], .ga-impact button:hover { box-shadow:inset 0 0 0 2px var(--a); }
+.ga-table thead th:first-child { z-index:1; }
 @container bench (max-width: 960px) {
   .ga-two { grid-template-columns:minmax(0,1fr); }
 }
+/* 给每个正负数标签留出独立的宽度，避免侧栏展开后相邻读数连在一起。 */
+@container horizon (max-width: 485px) {
+  .ga-bars button:nth-child(n+8) { display:none; }
+  .ga-bars b { font-size:10px; }
+}
+@container horizon (max-width: 350px) {
+  .ga-bars button:nth-child(n+6) { display:none; }
+}
 @container bench (max-width: 550px) {
   .ga-horizon { padding:10px; }
-  .ga-bars button:nth-child(n+6) { display:none; }
-  .ga-bars b { font-size:10px; }
   .ga-grid button { min-width:126px; }
+  .ga-segment .kn-slider { flex-basis:100%; max-width:none; }
+  .ga-impact button { font-size:10px; }
+  .pp-unit .kn-scroll .ga-grid :is(th,td) { padding:3px; }
 }

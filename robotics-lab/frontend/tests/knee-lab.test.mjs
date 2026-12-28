@@ -11,12 +11,14 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
+  const concepts = { mdp: 6, gae: 20, ppo: 29 };
+  const examples = { mdp: [1, 2], gae: [3, 7, 9, 12, 15, 17], ppo: [3, 8, 11, 16, 18, 24, 27] };
   const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae", "ppo"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode,
-    concepts: Array.from({ length: mode === "ppo" ? 29 : mode === "mdp" ? 6 : 1 }, (_, i) =>
+    concepts: Array.from({ length: concepts[mode] ?? 1 }, (_, i) =>
       ({ title: "膝关节" + i, text: "说明", formula: "q_" + i })),
-    examples: (mode === "ppo" ? [3, 8, 11, 16, 18, 24, 27] : mode === "mdp" ? [1, 2] : [0]).map(conceptIndex =>
+    examples: (examples[mode] ?? [0]).map(conceptIndex =>
       ({ title: "算例" + conceptIndex, code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex })),
     steps: [], observations: [], sources: [],
   }));
@@ -406,12 +408,101 @@ test("第 10 课的单训、后继估值和联合对照互不覆盖",async()=>{
   }
 });
 
+test("第 11 课八步引导覆盖原讲义，单条试算和选择结果在切换模式后保留", async () => {
+  const app = await openKnee();
+  const { click, query, until, toggle } = app;
+  try {
+    for (let i = 0; i < 9; i++) await click("下一课");
+    await until("复现第 7 步");
+    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
+    assert.equal(query(".q-manual").open, false);
+    await toggle("#gae-horizon .q-choices button");
+    assert.match(query(".pp-prediction [role=status]").textContent, /判断正确.*9\.538/);
+    await toggle('[aria-label="展开 2 步"]');
+    assert.equal(query(".pp-prediction [role=status]"), null);
+    await click("下一步：多步抵消");
+    assert.match(query("#gae-expand .kn-math").textContent, /-7\.153/);
+    await toggle("#gae-expand .pp-brief button");
+    assert.ok(query("#gae-expand .pp-notes details").open);
+    const nodes = root => [...root.querySelectorAll(".formula annotation,.theory-example h4")].map(el => el.textContent);
+    const list = query(".pp-menu").querySelectorAll("button");
+    const all = [];
+    assert.equal(list.length, 8);
+    for (const button of list) {
+      await app.flush(() => button.click());
+      const visible = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
+      assert.equal(visible.length, 1);
+      all.push(...nodes(visible[0]));
+    }
+    assert.equal(all.length, 26);
+    assert.deepEqual(all, nodes(query("#lesson-theory")));
+    await click("自由实验");
+    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 8);
+    await toggle("#gae-mix .pp-brief button");
+    assert.equal(query("#gae-mix .ga-segment input").value, "2");
+    assert.match(query(".pp-menu [aria-current]").textContent, /优势加权/);
+    await click("完整讲义");
+    assert.ok(query(".q-manual").open);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 11 课复制 λ 只生效一次，故障和冻结回放均不改变五组训练", async () => {
+  const app = await openKnee();
+  const { click, query, until, toggle } = app;
+  const counters = () => [...query(".pp-counters").querySelectorAll("b")].map(b => b.textContent);
+  try {
+    for (let i = 0; i < 9; i++) await click("下一课");
+    await until("优势加权");
+    await click("优势加权");
+    await click("五步权重示例");
+    assert.deepEqual(counters(), ["0.80", "0.95", "0"]);
+    await click("多环境采集");
+    await click("清空采集");
+    await click("采集一行");
+    await click("故障定位");
+    await click("补齐采集与逆推");
+    await click("复制实验 03");
+    await click("检验重置后奖励 +5");
+    assert.deepEqual(counters(), ["0.80", "0.80", "0"]);
+    assert.equal(query(".ga-impact").querySelectorAll("[data-affected=true]").length, 1);
+    assert.match(query(".ga-impact [data-affected=true]").textContent, /\+5\.00/);
+    assert.ok(query(".ga-impact [data-error=true]"));
+    await click("仅新回合首行");
+    assert.match(query("#gae-diagnose .pp-prediction [role=status]").textContent, /3\.6800/);
+    await click("闭环评估");
+    assert.match(query("#gae-replay .q-start").textContent, /第 0 轮/);
+    await click("前往五组训练");
+    await click("五组更新 1 轮");
+    await until("保留评估摘要");
+    const gradients = () => query("table[aria-label=五组梯度]").textContent;
+    const record = gradients();
+    assert.match(record, /-261\.26601/);
+    await click("自由实验");
+    await toggle("#gae-mix .ga-switch button");
+    assert.deepEqual(counters(), ["0.00", "0.80", "1"]);
+    await toggle("#gae-replay .pp-brief button");
+    await toggle("#gae-replay input[type=checkbox]");
+    await click("两者相同");
+    assert.ok(query("#gae-replay .pp-prediction [role=status]"));
+    await toggle("#gae-replay input[type=checkbox]");
+    assert.equal(query("#gae-replay .pp-prediction [role=status]"), null);
+    assert.equal(gradients(), record);
+    assert.deepEqual(counters(), ["0.00", "0.80", "1"]);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
 test("第 11 课多步展开、采集、逆推、梯度与跨协议摘要独立",async()=>{
   const app=await openKnee();
   const {click,until,content,query,toggle}=app;
   try {
     for(let i=0;i<9;i++) await click("下一课");
-    await until("五步权重示例");
+    await until("自由实验");
+    await click("自由实验");
     assert.match(content(),/0\.919172/);
     await click("五步权重示例");
     assert.match(content(),/40\.960%/);

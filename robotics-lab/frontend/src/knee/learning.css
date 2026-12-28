@@ -1,4 +1,4 @@
-/* 第 04 课：训练会话栏、分步学习和冻结评估。宽度按实验区计算，兼容展开的课程目录。 */
+/* 分步课共用的学习模式、讲义和选择题，以及第 04 课的训练与冻结评估。宽度按实验区计算。 */
 .q-toolbar, .q-playback, .q-assessment, .q-actions, .q-prompt, .q-sample {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
