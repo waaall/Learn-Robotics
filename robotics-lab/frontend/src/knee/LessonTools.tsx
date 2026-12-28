@@ -29,7 +29,7 @@ export function ConceptNotes({ lesson, indices, exercise = false }: {
           {lesson.examples?.some(e => e.conceptIndex === i) && <small>含 Python 算例</small>}
         </summary>
         <LessonConcept lesson={lesson} index={i} inline />
-        {exercise && <p className="kn-callout">练习：{lesson.exercise}</p>}
+        {exercise && i === indices.at(-1) && <p className="kn-callout">练习：{lesson.exercise}</p>}
       </details>;
     })}
   </div>;

@@ -11,8 +11,10 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const concepts = { mdp: 6, gae: 20, ppo: 29 };
-  const examples = { mdp: [1, 2], gae: [3, 7, 9, 12, 15, 17], ppo: [3, 8, 11, 16, 18, 24, 27] };
+  const concepts = { mdp: 6, "actor-critic": 22, gae: 20, ppo: 29 };
+  const examples = {
+    mdp: [1, 2], "actor-critic": [6, 8, 10, 14, 17, 19], gae: [3, 7, 9, 12, 15, 17], ppo: [3, 8, 11, 16, 18, 24, 27],
+  };
   const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae", "ppo"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
     runtime: "browser", title: mode, mode,
@@ -372,11 +374,100 @@ test("第 09 课逐项试算、首批更新与重置后的评估对照相互独�
   }
 });
 
+test("第 10 课六步引导保留整篇讲义，切换模式不丢失试算和观测位置", async () => {
+  const app = await openKnee();
+  const { click, query, toggle } = app;
+  try {
+    for (let i=0;i<8;i++) await click("下一课");
+    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
+    assert.equal(query(".q-manual").open, false);
+    await click("并非全部相同");
+    assert.match(query(".pp-prediction [role=status]").textContent, /判断正确/);
+    await click("第 1 步");
+    assert.equal(query(".pp-prediction [role=status]"), null);
+    await toggle("#actor-critic-paths .q-choices button");
+    assert.match(query(".pp-prediction [role=status]").textContent, /判断正确/);
+    const contents = node => [...node.querySelectorAll(".formula annotation,.theory-example h4")].map(el => el.textContent);
+    const all = [];
+    const menu = query(".pp-menu").querySelectorAll("button");
+    assert.equal(menu.length, 6);
+    for (const button of menu) {
+      await app.flush(() => button.click());
+      const visible = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
+      assert.equal(visible.length, 1);
+      all.push(...contents(visible[0]));
+    }
+    assert.equal(all.length, 28);
+    assert.deepEqual(all, contents(query("#lesson-theory")));
+    await click("一步 TD 误差");
+    assert.match(query("#actor-critic-td .ac-record").textContent, /第 1 步/);
+    assert.equal(query(".pp-notes").querySelectorAll(".kn-callout").length, 1);
+    await click("返回第 8 步");
+    await click("增加 2.76");
+    assert.match(query("#actor-critic-td .pp-prediction [role=status]").textContent, /判断正确.*0\.6736/);
+    await click("后继估值 +3");
+    const delta = () => query("#actor-critic-td .kn-costs div:last-child strong").textContent;
+    assert.equal(delta(), "0.6736");
+    await click("自由实验");
+    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 6);
+    await toggle("#actor-critic-td .pp-brief button");
+    assert.equal(delta(), "0.6736");
+    await click("查看末步");
+    assert.equal(query("#actor-critic-td input"), null);
+    await click("返回第 8 步");
+    assert.equal(delta(), "-2.0864");
+    await click("完整讲义");
+    assert.ok(query(".q-manual").open);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 10 课并列记录两种训练，冻结评估只读联合检查点，跨种子摘要保留", async () => {
+  const app = await openKnee();
+  const { click, query, until, toggle } = app;
+  const progress = () => [...query(".pp-counters").querySelectorAll("b")].map(el => el.textContent);
+  try {
+    for (let i=0;i<8;i++) await click("下一课");
+    await click("Critic 单训");
+    await click("单训 1 轮");
+    await until("单训 1 轮");
+    assert.deepEqual(progress(), ["1", "0"]);
+    await click("一步 TD 误差");
+    const compare = () => query("table[aria-label='单训前后的 TD 误差']").textContent;
+    const before = compare();
+    assert.match(before, /-2\.0864/);
+    await click("闭环评估");
+    assert.match(query("#actor-critic-replay .q-start").textContent, /第 0 轮/);
+    await click("前往三组联合训练");
+    await click("三组更新 1 轮");
+    await until("保留评估摘要");
+    await click("保留评估摘要");
+    await click("选择检查点并评估");
+    assert.deepEqual(progress(), ["1", "1"]);
+    assert.match(query("#actor-critic-replay tbody").textContent, /3200/);
+    await click("A 更小");
+    assert.ok(query("#actor-critic-replay .pp-prediction [role=status]"));
+    await toggle("#actor-critic-replay input[type=checkbox]");
+    assert.equal(query("#actor-critic-replay .pp-prediction [role=status]"), null);
+    assert.deepEqual(progress(), ["1", "1"]);
+    await click("三组联合训练");
+    await click("重置对照");
+    assert.ok(query("table[aria-label=联合训练摘要]"));
+    assert.deepEqual(progress(), ["1", "0"]);
+    assert.equal(compare(), before);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
 test("第 10 课的单训、后继估值和联合对照互不覆盖",async()=>{
   const app=await openKnee();
   const {click,until,content,query}=app;
   try {
     for(let i=0;i<8;i++) await click("下一课");
+    await click("自由实验");
     assert.match(content(),/44\.1516/);
     await click("末步");
     assert.match(content(),/后继项置零/);

@@ -6,6 +6,10 @@ import { checkpoint, comparison, methods, names, referenceStep, type JointTraine
 import { fmt, Slider } from "./Controls";
 import { criticDefaults, label, valueIndex } from "./critic";
 import { JointReplay } from "./JointReplay";
+import { Jump, Prediction } from "./ActorCriticGuide";
+import { metrics } from "./model";
+import type { Trace } from "./Recorder";
+import { cases } from "./training";
 import { inputCount, policyDefaults } from "./policyGradient";
 import { inspectSample, inspectUpdate } from "./policyProbe";
 import { useRounds } from "./useRounds";
@@ -85,15 +89,38 @@ function UpdateTrace({ runs }: { runs: JointTrainer[] }) {
   </>;
 }
 
-function Session({seed,reset}:{seed:number;reset:(s:number)=>void}) {
-  const [runs] = useState(()=>comparison(seed));
-  const {history,goal,pause,run} = useRounds(()=>checkpoint(runs),n=>{
+type Summary = {seed:number;rounds:number;cells:{steps:number;settled:number}[]};
+
+// 三组对照从各自的策略和优化器出发。重置时同时替换评估历史，不影响独立单训。
+export function useJointTraining() {
+  const [runs,setRuns] = useState(()=>comparison(policyDefaults.seed));
+  const [saved,remember] = useState<Summary[]>([]);
+  const [version,restart] = useState(0);
+  const {history,goal,pause,run,reset:clear} = useRounds(()=>checkpoint(runs),n=>{
     for(let i=0;i<n;i++) for(const trainer of runs) trainer.train();
   });
-  const rounds = runs[0].policy.rounds;
+  function reset(seed:number) {
+    const next = comparison(seed);
+    setRuns(next);
+    clear(checkpoint(next));
+    restart(n=>n+1);
+  }
+  const current = history.at(-1)!;
+  const {rounds,config:{seed}} = current[0];
+  // 摘要只记录确定性评估，避免切换种子后混用回放中的扰动或探索设置。
+  function save() {
+    const cells = current.map(r=>({steps:r.steps,settled:Math.round(r.result.settled*cases.length)}));
+    remember(old=>[...old.filter(r=>r.seed!==seed || r.rounds!==rounds),{seed,rounds,cells}]);
+  }
+  return {runs,history,goal,pause,run,rounds,seed,reset,version,saved,save};
+}
+
+type Session = {session:ReturnType<typeof useJointTraining>};
+
+export function JointLab({session}:Session) {
+  const {runs,history,goal,pause,run,rounds,seed,reset,saved,save} = session;
   const times = history.map(h=>h[0].rounds);
-  return <>
-    <section className="panel kn-analysis">
+  return <section className="panel kn-analysis">
       <div className="kn-row">
         <h3>05　三种方案从相同权重开始训练</h3>
         <span role="status">联合对照 {rounds} 轮{goal?" / "+goal:""}</span>
@@ -111,8 +138,20 @@ function Session({seed,reset}:{seed:number;reset:(s:number)=>void}) {
         <button className="button" disabled={!!goal} onClick={()=>run(rounds,rounds+10)}>三组更新 10 轮</button>
         <button className="button primary" disabled={!!goal||rounds>=100} onClick={()=>run(rounds,100)}>三组训练至 100 轮</button>
         <button className="button" disabled={!goal} onClick={pause}>暂停对照</button>
+        <button className="button" disabled={!!goal||!rounds} onClick={save}>保留评估摘要</button>
         <button className="button" disabled={!!goal} onClick={()=>reset(seed)}>重置对照</button>
       </div>
+      {!!saved.length && <div className="kn-scroll">
+        <h4>无探索、无扰动 · 重置对照后仍保留以下摘要</h4>
+        <table aria-label="联合训练摘要">
+          <thead><tr><th>种子 · 轮次</th>{methods.map(m=><th key={m}>{names[m]} · 步数 / 停稳数</th>)}</tr></thead>
+          <tbody>{saved.map(s=><tr key={s.seed+":"+s.rounds}><th>{s.seed} · {s.rounds}</th>
+            {s.cells.map((c,i)=><td key={methods[i]}>{c.steps} · {c.settled}/{cases.length}</td>)}</tr>)}</tbody>
+        </table>
+      </div>}
+      <Prediction prompt="要在完全相同的状态和动作上比较三种评分，应选哪一批？"
+        options={["首次采集的批次","任意一轮"]} correct={0}
+        result="三组的初始策略和首批采样相同。之后各自更新，再按新策略采集。同一步号可能对应不同状态和力矩。"/>
       {rounds>0 ? <UpdateTrace runs={runs}/> : <p className="kn-callout">先更新 1 轮，核对同一步样本的三种评分，再沿 Actor 和 Critic 两条路径检查梯度及实际参数变化。</p>}
       <div className="ac-two">
         <TimeSeries times={times} title="确定性平均回报" xUnit="轮" unit="回报"
@@ -120,13 +159,38 @@ function Session({seed,reset}:{seed:number;reset:(s:number)=>void}) {
         <TimeSeries times={times} title="确定性停稳率" xUnit="轮" unit="%"
           series={methods.map((m,i)=>({name:names[m],values:history.map(h=>100*h[i].result.settled)}))}/>
       </div>
-      <p className="kn-note">曲线固定使用无扰动初态。每 5 轮和每次训练结束保存检查点。相同起点下，越界可能缩短轨迹，实际交互步数见下表。</p>
-    </section>
-    {!goal && <JointReplay history={history}/>}
-  </>;
+      <p className="kn-note">曲线与摘要使用无探索、无扰动评估。每 5 轮及训练结束时保存检查点。重置会清空本次训练记录和回放检查点，换种子前可保留评估摘要。</p>
+      {!goal && rounds>0 && <div className="kn-row">
+        <span>已保存 {history.length} 个检查点，含初始化策略。</span>
+        <Jump to="replay">选择检查点并评估 →</Jump>
+      </div>}
+    </section>;
 }
 
-export function JointLab() {
-  const [session,set] = useState({seed:policyDefaults.seed,id:0});
-  return <Session key={session.id} seed={session.seed} reset={seed=>set({seed,id:session.id+1})}/>;
+// 使用当前回放的实际帧比较跟踪误差，区分单个初态与整组汇总值。
+function CompareError({a,b}:{a:Trace;b:Trace}) {
+  const left=metrics(a.frames), right=metrics(b.frames);
+  const x=fmt(left.rmse,4), y=fmt(right.rmse,4);
+  return <Prediction prompt="当前初态下，哪条轨迹的角度 RMSE 更小？（保留四位小数）"
+    options={["A 更小","B 更小","相同"]} correct={+x<+y?0:+x>+y?1:2}
+    result={<>A（{a.name}）{x} rad，{left.settled?"停稳":"未停稳"}；B（{b.name}）{y} rad，{right.settled?"停稳":"未停稳"}。
+      RMSE 覆盖整条轨迹，停稳另按末段角差与角速度判定。</>}/>;
+}
+
+export function JointEvaluation({session}:Session) {
+  const {goal,history,rounds,pause,version,seed} = session;
+  if (goal) return <div className="kn-row panel kn-analysis">
+    <p>三组正在联合训练（{rounds} / {goal} 轮）。暂停后可查看完整检查点。</p>
+    <button className="button" onClick={pause}>暂停并查看回放</button>
+  </div>;
+  return <>
+    <div className={"kn-row "+(rounds?"ac-record":"q-start")}>
+      {rounds ? <span>联合训练种子 {seed} · 已训练 {rounds} 轮 · 当前回放轮次见对照检查点。</span>
+        : <span>第 0 轮：三组使用相同的初始策略。实验 03 的单训不会改变这些策略。</span>}
+      <Jump to="train">前往三组联合训练 →</Jump>
+    </div>
+    <JointReplay key={version} history={history}>
+      {(a,b)=><CompareError a={a} b={b}/>}
+    </JointReplay>
+  </>;
 }

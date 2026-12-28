@@ -129,7 +129,7 @@ export function App() {
   const lesson =
     course?.lessons.find((l) => l.id === selected) || course?.lessons[0];
   const intro = lesson?.adapter === "line-cart" && lesson.mode === "loop";
-  const guidedLesson = lesson?.adapter === "knee-joint" && ["mdp", "gae", "ppo"].includes(lesson.mode);
+  const guidedLesson = lesson?.adapter === "knee-joint" && ["mdp", "actor-critic", "gae", "ppo"].includes(lesson.mode);
   const progress = lesson ? progressKey(lesson) : selected;
   const index = course?.lessons.findIndex((l) => l.id === lesson?.id) ?? 0;
   const session = system?.session,

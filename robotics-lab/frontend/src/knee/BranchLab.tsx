@@ -1,6 +1,8 @@
 // 第 10 课前两项实验：对齐起点、时刻和观测，比较两类条件均值。
 import { useEffect, useMemo, useState } from "react";
 import { TimeSeries } from "../timeseries";
+import { referenceStep } from "./actorCritic";
+import { Prediction } from "./ActorCriticGuide";
 import { Branches, branchSeed, type Estimates } from "./branches";
 import { fmt, Slider } from "./Controls";
 import { knee, step, torques } from "./model";
@@ -80,16 +82,44 @@ export function useBranches(params: Float64Array, row: PolicyStep, gamma: number
   return done?.job===job ? done.data : undefined;
 }
 
-export function BranchLab({ row, n, setN, seed, setSeed, torque, adjust, result }: {
+// 使用同一零点和尺度对齐三种差值。替换力矩后，前两行仍来自原动作。
+function ScoreComparison({row,result,replaced}:{row:PolicyStep;result:Estimates;replaced:boolean}) {
+  const rows = [
+    { name:"G − b", value:row.future-row.base, note:"原回报减去同组其余轨迹的均值" },
+    { name:"G − V̂", value:row.future-result.v.mean, note:"原回报减去同状态的分支均值" },
+    { name:"Q̂ − V̂", value:result.a.mean, note:(replaced?"替换动作":"原动作")+"的配对平均优势" },
+  ];
+  const scale = Math.max(...rows.map(r=>Math.abs(r.value))) || 1;
+  return <figure className="ac-scores">
+    <figcaption>同一步的三种差值　<span className="kn-b">负值向左</span> · <span className="kn-a">正值向右</span></figcaption>
+    {rows.map(({name,value,note})=>{
+      const width=50*Math.abs(value)/scale;
+      return <div key={name}>
+        <b>{name}</b>
+        <span className="ac-axis" aria-hidden="true">
+          <i style={{width:width+"%",left:(value<0?50-width:50)+"%",background:value<0?"var(--b)":"var(--a)"}}/>
+        </span>
+        <strong className={value<0?"kn-b":"kn-a"}>{value>0?"+":""}{fmt(value,4)}</strong>
+        <span>{note}</span>
+      </div>;
+    })}
+  </figure>;
+}
+
+export function BranchLab({ row, n, setN, seed, setSeed, torque, adjust, result, seek }: {
   row: PolicyStep; n: number; setN: (n:number)=>void; seed:number; setSeed: (n:number)=>void;
-  torque?: number; adjust:(v?:number)=>void; result?: Estimates;
+  torque?: number; adjust:(v?:number)=>void; result?: Estimates; seek:(t:number)=>void;
 }) {
   const frame = row.frame, command = torque ?? frame.torque;
   const after = step(frame.before,command,frame.step-1);
   const [curve,showCurve] = useState(false);
   const stat = (v:number|null)=>v===null?"需多对样本":fmt(v,4);
   return <section className="panel kn-analysis">
-    <h3>02　固定当前状态，分别估计 V、Q 与优势 A</h3>
+    <div className="kn-row">
+      <h3>02　固定当前状态，分别估计 V、Q 与优势 A</h3>
+      <div className="kn-row">{[4,referenceStep].map(t=>
+        <button className="button" key={t} onClick={()=>seek(t-1)}>取第 {t} 步原动作</button>)}</div>
+    </div>
     <p>从第 {frame.step} 步动作前的同一状态重复仿真。青色组从首步开始按策略采样，橙色组只固定首步力矩。
       从下一步起，两组共用同一列标准噪声，各自按新状态计算动作。</p>
     <div className="kn-row">
@@ -102,6 +132,9 @@ export function BranchLab({ row, n, setN, seed, setSeed, torque, adjust, result 
     <Slider label="Q 分支首步力矩" unit="N·m" value={command} onChange={adjust} step={0.01} min={-knee.limit} max={knee.limit}/>
     <p className="kn-note">{torque===undefined?"原动作":"替换动作"} {fmt(command,5)} N·m → 角度 {fmt(after.after.q,5)} rad，
       角速度 {fmt(after.after.dq,5)} rad/s，即时奖励 {fmt(after.reward,4)}。只改变本节 Q 分支，原记录保持不变。</p>
+    <Prediction prompt="保持分支种子和对数不变，只替换首步力矩，哪项均值保持不变？"
+      options={["策略均值 V̂","固定首步 Q̂"]} correct={0}
+      result="V 分支仍按原策略和同一列噪声采样。指定的力矩只传给 Q 分支，原轨迹的 G 和留一基线也不变。"/>
     {!result ? <p className="ac-pending" role="status">正在仿真 {n} 对分支…</p> : <>
       <div className="kn-costs">
         <div>策略均值 V̂<strong>{fmt(result.v.mean,4)}</strong></div>
@@ -109,6 +142,7 @@ export function BranchLab({ row, n, setN, seed, setSeed, torque, adjust, result 
         <div>优势 Q̂ − V̂<strong>{fmt(result.a.mean,4)}</strong></div>
         <div>配对标准误<strong>{stat(result.a.se)}</strong></div>
       </div>
+      <ScoreComparison row={row} result={result} replaced={torque!==undefined}/>
       <div className="ac-two">
         <Histogram result={result}/>
         <div>
@@ -125,8 +159,7 @@ export function BranchLab({ row, n, setN, seed, setSeed, torque, adjust, result 
       </div>
       <p>{n>1 ? "两组回报的样本标准差分别为 "+stat(result.v.sd)+"、"+stat(result.q.sd)+"。" : "单对样本无法估计标准差。"}对每对先相减，再用差值的标准差除以 √{n}，
         得到优势均值的标准误。扫描在 {torques.length} 个力矩位置取样，连线仅用于比较。两端取执行器极限，连续策略无需恰好抽到这些力矩。</p>
-      <p className="kn-callout">原轨迹 G − V̂ = {fmt(row.future-result.v.mean,4)}，包含这一次后续采样的影响。
-        {torque===undefined ? "同一动作" : "替换动作"}的配对平均优势为 {fmt(result.a.mean,4)}。
+      <p className="kn-callout">前两项只用一次原回报，仍包含后续采样的波动。第三项比较固定状态后两组分支的平均回报。
         {n<10?"增加样本量再比较符号。":"换一个分支种子，检查差值相对抽样波动的大小。"}</p>
     </>}
   </section>;

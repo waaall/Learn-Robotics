@@ -10,7 +10,30 @@
 .kn-switch.ac-switch button { padding-inline: 10px; white-space: nowrap; }
 .kn-math.ac-critic { border-color: #d69455; background: #fff6ea; }
 .kn-math.ac-critic b { color: var(--b); }
-@container bench (max-width: 735px) {
+.ac-record { padding: 9px 20px; color: var(--muted); background: #e6f0f5; border-radius: 5px; }
+.ac-record b { color: var(--ink); }
+.ac-two .chart-caption, .ac-two .series-legend { flex-wrap: wrap; }
+/* 三种差值共享零线，条形长度和数字均来自当前采样，符号用方向和文字同时表示。 */
+.ac-scores { margin: 0; padding: 12px 16px; background: var(--wash); border-radius: 5px; }
+.ac-scores figcaption { font-weight: 600; margin-bottom: 6px; }
+.ac-scores > div {
+  display: grid; align-items: center; gap: 2px 18px;
+  grid-template-columns: 54px minmax(0,1fr) 86px minmax(225px,32%);
+  color: var(--muted);
+}
+.ac-scores strong { text-align: right; font: 600 14px ui-monospace,Menlo,monospace; }
+.ac-axis { position: relative; height: 32px; }
+.ac-axis::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: #8ba5b7; }
+.ac-axis i { position: absolute; top: 9px; height: 14px; border-radius: 2px; }
+@container bench (max-width: 960px) {
   .ac-two { grid-template-columns: minmax(0,1fr); }
   .kn-switch.ac-switch button { padding-inline: 5px; }
+}
+@container bench (max-width: 720px) {
+  .ac-record { padding: 9px 14px; }
+  .ac-scores { padding: 10px; }
+  .ac-scores > div { grid-template-columns: 48px minmax(0,1fr) 74px; gap: 0 6px; }
+  .ac-scores strong { font-size: 12px; }
+  .ac-scores > div > span:last-child { grid-column: 1 / -1; font-size: 12px; }
+  .kn-switch.ac-switch { flex-wrap: wrap; }
 }

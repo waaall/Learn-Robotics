@@ -33,7 +33,7 @@ export function KneeLab({ lesson, score, setScore }: {
     {mode === "backprop" && <BackpropLab />}
     {mode === "dqn" && <DqnLab />}
     {mode === "policy" && <PolicyLab />}
-    {mode === "actor-critic" && <ActorCriticLab />}
+    {mode === "actor-critic" && <ActorCriticLab lesson={lesson} />}
     {mode === "gae" && <GaeLab lesson={lesson} />}
     {mode === "ppo" && <PpoLab lesson={lesson} />}
   </section>;
