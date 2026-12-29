@@ -11,7 +11,7 @@ after(() => loaded.close());
 test("连续制动与分布实验相互独立；同一批样本更换坐标后保留区间计数", async () => {
   const lesson = { mode: "policy", steps: [], concepts: [] };
   const app = await mountApp(() => createElement(loaded.module.PolicyLab, { lesson }));
-  await app.click("自由实验");
+  await app.click("实验引导");
   const { document, HTMLInputElement, Event } = app.dom.window;
   const [brake, density] = document.querySelectorAll(".kn-analysis");
   const read = () => density.querySelector(".kn-callout").textContent;

@@ -35,7 +35,8 @@ function TDProbe({ row, params, gamma, seek, end, mode, rounds, initial }: {
     </div>
     <Prediction key={mode+":"+rounds} prompt={"假设后继估值在原值上增加 "+shift+"，本步 TD 误差如何变化？"}
       options={["保持不变","增加 "+fmt(shift*gamma,2),"增加 "+shift]} correct={mask}
-      result={mask ? <>后继项保留，δ 增加 {gamma} × {shift} = {fmt(shift*gamma,2)}，从 {fmt(original.delta,4)} 变为 {fmt(original.delta+shift*gamma,4)}。</>
+      trial={mask ? {value:offset, target:shift, action:"偏移验证", apply:change} : undefined}
+      result={mask ? <>后继项保留，δ 增加 {gamma} × {shift} = {fmt(shift*gamma,2)}，从 {fmt(original.delta,4)} 变为 {fmt(delta,4)}。</>
         : <>任务已经结束，后继掩码为 0。只保留本步奖励，TD 与 MC 评分一致。</>}/>
     <div className="kn-costs">
       <div>即时奖励 r<strong>{fmt(frame.reward,4)}</strong></div>

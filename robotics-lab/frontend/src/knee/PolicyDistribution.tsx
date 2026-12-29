@@ -74,6 +74,7 @@ export function PolicyDistribution({ low, high }: { low: number; high: number })
   const hits = samples.filter(s => s.inside).length;
   const near = samples.filter(s => nearLimit(s.torque)).length;
   const mass = intervalMass(low, high, mu, sigma);
+  const probability = mass < 0.00001 ? "小于 0.001%" : "约 " + fmt(100*mass,3) + "%";
   function reset() {
     setMu(initial.mu);
     setSigma(initial.sigma);
@@ -93,9 +94,10 @@ export function PolicyDistribution({ low, high }: { low: number; high: number })
       <Slider label="均值 μ" min={-1.5} max={1.5} step={0.05} value={mu} onChange={setMu} />
       <Slider label="标准差 σ" min={0.05} max={1.6} step={0.05} value={sigma} onChange={setSigma} />
     </div>
-    <Prediction prompt="固定 μ 和 σ，换一批噪声后，哪一项保持不变？"
+    <Prediction key={mu + ":" + sigma} prompt="固定 μ 和 σ，换一批噪声后，哪一项必定保持不变？"
       options={["命中次数", "理论区间概率"]} correct={1}
-      result={<>区间概率由分布和区间端点决定。当前 {sampleCount} 次采样中有 {hits} 次落入 [{low}, {high}) N·m，频率为 {percent(hits/sampleCount)}。</>} />
+      trial={{value:seed, target:seed+1, action:"换样验证", apply:setSeed}}
+      result={<>区间 [{low}, {high}) N·m 的理论概率仍{probability}。新一批 {sampleCount} 次采样命中 {hits} 次，频率为 {percent(hits/sampleCount)}。</>} />
     <div className="kn-math">
       <span>种子 {seed} · 样本 1　u = μ + σz = {mu} + {sigma} × ({fmt(noise[0],6)}) ≈ {fmt(u,6)}</span>
       <b>a = tanh(u) ≈ {fmt(Math.tanh(u),6)}　→　τ = {knee.limit}a ≈ {fmt(torque,6)} N·m</b>
@@ -109,7 +111,7 @@ export function PolicyDistribution({ low, high }: { low: number; high: number })
       <b className="kn-b">橙色</b>标记同一组样本：u 在 [{fmt(Math.atanh(low/knee.limit),4)}, {fmt(Math.atanh(high/knee.limit),4)}) 内，
       映射到 [{low}, {high}) N·m。连续分布恰好取某一点的概率为零，区间概率由密度曲线下的面积给出。</p>
     <p className="kn-callout">区间频率 <b>{hits} / {samples.length} ≈ {percent(hits/samples.length)}</b>，
-      理论概率（数值积分）{mass < 0.00001 ? "小于 0.001%" : "约 " + fmt(100*mass,3) + "%"}。
+      理论概率（数值积分）{probability}。
       近限比例（|τ| 达到上限的 95% 及以上）<b>{percent(near/samples.length)}</b>。
       固定 μ，把 σ 调到 1，再比较中间区间与近限样本的占比。</p>
   </section>;

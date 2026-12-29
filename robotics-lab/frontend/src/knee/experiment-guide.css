@@ -1,34 +1,24 @@
-/* 分步课程共用的实验导航、作用范围、进度和预测反馈。窄屏以选择器替代侧栏。 */
-.pp-toolbar .pp-counters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  color: var(--muted);
-}
-.pp-counters b { font: 600 19px ui-monospace, Menlo, monospace; color: var(--a); vertical-align: -1px; }
+/* 多实验课的单页目录、引导与预测反馈。窄屏使用下拉框定位。 */
 .pp-workspace {
   display: grid;
-  grid-template-columns: clamp(158px, 15%, 196px) minmax(0, 1fr);
+  grid-template-columns: clamp(182px, 17%, 208px) minmax(0,1fr);
   align-items: start;
   gap: 18px;
-}
-.pp-rail, .pp-brief, .pp-unit > .pp-prediction {
-  background: white;
-  border-radius: 6px;
-  border: 1px solid var(--line);
 }
 .pp-rail {
   position: sticky;
   top: calc(var(--header-height) + 14px);
-  padding: 14px 10px;
+  z-index: 3;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  padding: 0 10px 12px;
   max-height: calc(100dvh - var(--header-height) - 28px);
   overflow: auto;
+  overflow-anchor: none;
 }
-.pp-rail > .kn-row { padding: 0 6px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
-.pp-rail span { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
 .pp-rail select { display: none; }
-.pp-rail .kn-link { margin: 14px 0 0 8px; }
+.pp-menu span { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
 .pp-menu { display: grid; gap: 2px; }
 .pp-menu button {
   display: flex;
@@ -44,42 +34,92 @@
 .pp-menu button:hover { background: var(--wash); }
 .pp-menu button[aria-current] { background: #e2f2ef; color: var(--a); font-weight: 600; }
 .pp-menu button[aria-current] span { color: var(--a); font-weight: 700; }
-.pp-content, .pp-unit:not([hidden]) {
+.ppo-switch {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  background: white;
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 14px 9px;
+  margin-bottom: 8px;
+}
+.ppo-switch:focus-visible { outline-offset: -3px; }
+.ppo-switch span {
+  display: flex;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #708798;
+}
+.ppo-switch span::before { content: ""; width: 14px; background: white; border-radius: 50%; }
+.ppo-switch[aria-checked=true] span { background: var(--a); justify-content: end; }
+.pp-rail .pp-counters {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding: 12px 6px 0;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.pp-counters b { font: 600 14px ui-monospace, Menlo, monospace; color: var(--a); vertical-align: -1px; }
+.pp-content, .pp-unit {
   display: grid;
   grid-template-columns: minmax(0,1fr);
   min-width: 0;
-  gap: 12px;
 }
-.pp-content { gap: 20px; }
-.pp-unit, .pp-notes { scroll-margin-top: calc(var(--header-height) + 14px); }
+/* 异步复现或采样使上方实验增高时，浏览器以正在阅读的内容为滚动锚点。 */
+.pp-content { gap: 32px; }
+.pp-unit { gap: 8px; outline: none; scroll-margin-top: calc(var(--header-height) + 14px); }
+.pp-unit:focus-visible .pp-brief b { text-decoration: underline; text-underline-offset: 4px; }
+.pp-notes { margin-top: 8px; }
 .pp-notes summary small { white-space: nowrap; }
-.pp-notes > .kn-link { display: block; margin: 8px 0 0 auto; }
-.pp-brief { padding: 12px 20px; font-size: 13px; }
+.pp-brief { padding: 0 2px; font-size: 13px; }
 .pp-brief .kn-row { color: var(--muted); }
 .pp-brief b { display: inline-block; color: var(--a); margin-right: 12px; }
-.pp-brief p { margin-top: 4px; font-size: 14px; }
-.pp-prediction { border-left: 3px solid #b99163; background: #fff9f1; padding: 10px 14px; }
 .pp-prediction .q-choices b { margin-right: 8px; }
 .pp-prediction .button { min-width: 44px; }
 .pp-prediction p { color: var(--ink); padding-top: 8px; }
 .pp-prediction p b { color: var(--a); }
 .pp-unit .kn-scroll th:first-child { position: sticky; left: 0; background: var(--wash); }
+.ppo-help {
+  border-left: 3px solid var(--b);
+  background: #fff7ed;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.ppo-help > b, .ppo-help .q-choices::before { color: #904810; margin-right: 12px; font-size: 13px; }
+.ppo-help .q-choices::before { content: "预测"; font-weight: 600; margin-right: 4px; }
+.ppo-help .kn-link { font-size: inherit; }
+.ppo-help .button { background: white; }
+.ppo-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.ppo-verdict b { color: var(--a); }
+.ppo-verdict .kn-link { margin-left: auto; font-size: 12px; }
 @container bench (max-width: 960px) {
   .pp-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .pp-rail { position: static; display: flex; align-items: center; gap: 10px; padding: 9px 14px; }
-  .pp-workspace[data-free=true] .pp-rail { position: sticky; top: var(--header-height); z-index: 2; }
-  .pp-workspace[data-free=true] .pp-unit { scroll-margin-top: calc(var(--header-height) + 70px); }
-  .pp-menu, .pp-rail .kn-link { display: none; }
-  .pp-rail > .kn-row { margin: 0; padding: 0; border: none; }
+  .pp-rail { top: var(--header-height); display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .pp-menu { display: none; }
   .pp-rail select { display: block; min-width: 0; flex: 1; }
+  .pp-unit { scroll-margin-top: calc(var(--header-height) + 68px); }
+  .ppo-switch { position: static; width: auto; margin: 0; padding: 6px 2px; border: 0; font-size: 13px; }
+  .pp-rail .pp-counters { display: flex; padding: 0; margin: 0; border: 0; gap: 12px; }
+}
+@container bench (max-width: 680px) {
+  .pp-rail .pp-counters span, .pp-rail .pp-counters:not(:has(button)) { display: none; }
+  .pp-rail { gap: 8px; padding-inline: 8px; }
+  .pp-brief .kn-row { gap: 4px 12px; }
 }
 @container bench (max-width: 570px) {
-  .pp-toolbar .pp-counters { width: 100%; gap: 5px; justify-content: space-between; font-size: 12px; }
-  .pp-counters b { font-size: 15px; }
-  .pp-brief { padding: 10px 14px; }
-  .pp-brief .kn-row { display: grid; gap: 2px; }
-  .pp-brief .kn-link { justify-self: start; }
   .pp-unit .kn-scroll :is(th,td) { padding: 7px; }
   .pp-prediction { padding: 10px; }
-  .pp-prediction .q-choices b { width: 100%; }
 }

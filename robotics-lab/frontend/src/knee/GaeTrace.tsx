@@ -203,8 +203,9 @@ export function GaeTrace({data,lambda,adjust}:{data:ReferenceData;lambda:number;
       </div>
       <Prediction key={[at,n,model].join(":")} prompt="若设 λ = 1，本段最长估计还要保留末步后继估值吗？"
         options={["保留后继估值","末项置零"]} correct={items[n-1].bootstrap?0:1}
+        trial={{value:lambda, target:1, action:"设为 λ = 1 验证", apply:adjust}}
         result={<>第 {at+n} 步{items[n-1].bootstrap?"仅结束当前片段，任务仍在继续":"已结束本次任务"}。
-          折扣后的后继项为 {fmt(last.bootstrap,5)}，最长估计为 {fmt(last.nStep,5)}。</>}/>
+          折扣后的后继项为 {fmt(last.bootstrap,5)}，加权优势 {fmt(mixture,6)} 与最长估计 {fmt(last.nStep,6)} 一致。</>}/>
       <div className="ga-weights" aria-label="多步混合权重">{terms.map((s,i)=><span key={i}
         title={(i+1)+" 步："+pct(s.weight)} style={{width:(100*s.weight)+"%"}}>{s.weight>=.14?pct(s.weight):""}</span>)}</div>
       <WeightTable terms={terms}/>

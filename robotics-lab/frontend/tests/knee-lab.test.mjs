@@ -22,7 +22,7 @@ async function openKnee() {
       ({ title: "膝关节" + i, text: "说明", formula: "q_" + i })),
     examples: (examples[mode] ?? [0]).map(conceptIndex =>
       ({ title: "算例" + conceptIndex, code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex })),
-    steps: mode === "policy" ? Array.from({ length: 6 }, (_, i) => "操作 " + (i+1)) : [],
+    steps: Array.from({ length: ({ policy: 6, "actor-critic": 6, gae: 8 })[mode] ?? 0 }, (_, i) => "操作 " + (i+1)),
     observations: [], sources: [],
   }));
   lab.fetch = (path, options) => path === "/api/courses"
@@ -348,33 +348,57 @@ test("训练快照独立保留，重置与扰动对照不改变训练步数", as
   }
 });
 
-test("第 09 课六步引导复用全部推导与算例，分布、评分和试算跨模式保留", async () => {
-  const app = await openKnee();
-  const { click, query, toggle, flush, change } = app;
+// 三课共用的导航只定位。开关不重建实验，也不关闭正在阅读的推导。
+async function checkGuide({ query, click, toggle, change, flush }, count, formulas, examples) {
+  const units = () => [...query(".pp-content").querySelectorAll(".pp-unit:not([hidden])")];
+  const original = units();
+  const guide = query(".pp-rail [role=switch]");
+  const menu = query(".pp-menu").querySelectorAll("button");
+  assert.equal(menu.length, count);
+  assert.equal(original.length, count);
+  assert.equal(query(".q-modes"), null);
+  assert.equal(guide.getAttribute("aria-checked"), "true");
+  assert.equal(query(".q-manual").open, false);
+  for (const [i, unit] of original.entries()) {
+    assert.equal(unit.querySelector(".ppo-help").textContent, "操作引导操作 " + (i + 1));
+    await flush(() => menu[i].click());
+    assert.equal(menu[i].getAttribute("aria-current"), "location");
+    assert.equal(unit.ownerDocument.activeElement, unit);
+  }
+  await change(".pp-rail select", query(".pp-rail select").options[0].value);
+  assert.equal(menu[0].getAttribute("aria-current"), "location");
+  await click("实验引导");
+  assert.equal(guide.getAttribute("aria-checked"), "false");
+  assert.equal(query(".ppo-help"), null);
+  for (const unit of original) await toggle("#" + unit.id + " .pp-brief button");
   const texts = (node, selector) => [...node.querySelectorAll(selector)].map(e => e.textContent);
-  const counters = () => texts(query(".pp-counters"), "b");
+  for (const [selector, total] of [[".formula annotation", formulas], [".theory-example h4", examples]]) {
+    const all = texts(query(".q-manual"), selector);
+    assert.equal(all.length, total);
+    assert.deepEqual(original.flatMap(unit => texts(unit, selector)), all);
+  }
+  assert.equal(query(".pp-content").querySelectorAll(".pp-notes .kn-callout").length, 1);
+  await toggle(".pp-notes summary");
+  await click("实验引导");
+  assert.ok(query(".pp-notes details").open);
+  assert.equal(units().length, count);
+  assert.ok(units().every((node, i) => node === original[i]));
+}
+
+test("第 09 课单页显示六项实验，换样后核对预测，开关引导保留分布和试算", async () => {
+  const app = await openKnee();
+  const { click, query, toggle, change } = app;
+  const counters = () => [...query(".pp-counters").querySelectorAll("b")].map(e => e.textContent);
   try {
     for (let i = 2; i < 9; i++) await click("下一课");
-    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
-    assert.equal(query(".q-manual").open, false);
+    await checkGuide(app, 6, 20, 5);
     assert.deepEqual(counters(), ["3200", "0", "0"]);
-    const formulas = [], examples = [];
-    const buttons = query(".pp-menu").querySelectorAll("button");
-    assert.equal(buttons.length, 6);
-    for (const [i, button] of buttons.entries()) {
-      await flush(() => button.click());
-      const units = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
-      assert.equal(units.length, 1);
-      assert.equal(units[0].querySelector(".pp-brief p").textContent, "操作 " + (i+1));
-      formulas.push(...texts(units[0], ".formula annotation"));
-      examples.push(...texts(units[0], ".theory-example h4"));
-    }
-    assert.equal(formulas.length, 20);
-    assert.equal(examples.length, 5);
-    assert.deepEqual(formulas, texts(query(".q-manual"), ".formula annotation"));
-    assert.deepEqual(examples, texts(query(".q-manual"), ".theory-example h4"));
     await click("高斯采样");
+    const feedback = () => query("#policy-density .pp-prediction [role=status]");
+    await click("理论区间概率");
+    assert.equal(feedback(), null);
     await click("换一批噪声");
+    assert.match(feedback().textContent, /预测正确.*37\.573%.*1518.*37\.06%/);
     const density = query("#policy-density .kn-math").textContent;
     await click("轨迹与基线");
     await click("轨迹 3");
@@ -386,13 +410,17 @@ test("第 09 课六步引导复用全部推导与算例，分布、评分和试�
     await change("select[aria-label=梯度样本轨迹]", 0);
     assert.equal(query("#policy-gradient .pp-prediction [role=status]"), null);
     assert.match(query("#policy-gradient").textContent, /-1\.91283/);
-    await click("自由实验");
-    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 6);
-    await toggle("#policy-gradient .pp-brief button");
+    await click("实验引导");
+    assert.equal(feedback(), null);
     assert.equal(query("select[aria-label=试算学习率]").value, "0.01");
     assert.equal(query("#policy-density .kn-math").textContent, density);
-    await toggle("#policy-gradient .pp-brief button");
-    assert.ok(query("#policy-gradient .pp-notes details").open);
+    await click("实验引导");
+    assert.match(feedback().textContent, /1518/);
+    await click("换一批噪声");
+    assert.equal(feedback(), null);
+    await click("命中次数");
+    await click("换样验证");
+    assert.match(feedback().textContent, /与预测不符/);
     assert.deepEqual(counters(), ["3200", "0", "0"]);
     await click("完整讲义");
     assert.ok(query(".q-manual").open);
@@ -424,6 +452,9 @@ test("第 09 课首批只用一次，回看与续训独立，跨种子保留摘�
     await change("select[aria-label=对照策略]", "pd");
     await toggle("#policy-replay input[type=checkbox]");
     const before = query("#policy-replay tbody").textContent;
+    await click("实验引导");
+    await click("实验引导");
+    assert.equal(query("#policy-replay tbody").textContent, before);
     assert.deepEqual(counters(), ["35200", "11", "1"]);
     await click("连续策略训练");
     await click("再训练 1 轮");
@@ -455,7 +486,7 @@ test("第 09 课逐项试算、首批更新与重置后的评估对照相互独�
   const {click,query,content,until}=app;
   try {
     for(let i=0;i<7;i++) await click("下一课");
-    await click("自由实验");
+    await click("实验引导");
     const samples=()=>query("table[aria-label=同组轨迹的相对评分]").textContent;
     const start=samples();
     assert.match(start,/27\.835398/);
@@ -500,9 +531,8 @@ for (const [number, mode, train, reset] of [
   ];
   try {
     for (let i = 2; i < number; i++) await click("下一课");
-    const entry = mode === "ppo" ? "实验引导" : "自由实验";
-    await until(entry);
-    await click(entry);
+    await until("实验引导");
+    await click("实验引导");
     const defaults = conditions();
     await flush(() => checks().forEach(e => e.click()));
     await change(field("评估初态"), 2);
@@ -530,46 +560,43 @@ for (const [number, mode, train, reset] of [
   }
 });
 
-test("第 10 课六步引导保留整篇讲义，切换模式不丢失试算和观测位置", async () => {
+test("第 10 课单页显示六项实验，后继偏移验证保留试算和观测位置", async () => {
   const app = await openKnee();
   const { click, query, toggle } = app;
   try {
     for (let i=0;i<8;i++) await click("下一课");
-    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
-    assert.equal(query(".q-manual").open, false);
+    await checkGuide(app, 6, 22, 6);
     await click("并非全部相同");
     assert.match(query(".pp-prediction [role=status]").textContent, /判断正确/);
     await click("第 1 步");
     assert.equal(query(".pp-prediction [role=status]"), null);
     await toggle("#actor-critic-paths .q-choices button");
     assert.match(query(".pp-prediction [role=status]").textContent, /判断正确/);
-    const contents = node => [...node.querySelectorAll(".formula annotation,.theory-example h4")].map(el => el.textContent);
-    const all = [];
-    const menu = query(".pp-menu").querySelectorAll("button");
-    assert.equal(menu.length, 6);
-    for (const button of menu) {
-      await app.flush(() => button.click());
-      const visible = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
-      assert.equal(visible.length, 1);
-      all.push(...contents(visible[0]));
-    }
-    assert.equal(all.length, 28);
-    assert.deepEqual(all, contents(query("#lesson-theory")));
     await click("一步 TD 误差");
     assert.match(query("#actor-critic-td .ac-record").textContent, /第 1 步/);
-    assert.equal(query(".pp-notes").querySelectorAll(".kn-callout").length, 1);
     await click("返回第 8 步");
-    await click("增加 2.76");
-    assert.match(query("#actor-critic-td .pp-prediction [role=status]").textContent, /判断正确.*0\.6736/);
-    await click("后继估值 +3");
+    const feedback = () => query("#actor-critic-td .pp-prediction [role=status]");
     const delta = () => query("#actor-critic-td .kn-costs div:last-child strong").textContent;
+    await click("增加 2.76");
+    assert.equal(feedback(), null);
+    assert.equal(delta(), "-2.0864");
+    await click("后继估值 +3");
+    assert.match(feedback().textContent, /预测正确.*-2\.0864.*0\.6736/);
+    await click("实验引导");
     assert.equal(delta(), "0.6736");
-    await click("自由实验");
-    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 6);
-    await toggle("#actor-critic-td .pp-brief button");
-    assert.equal(delta(), "0.6736");
+    await click("实验引导");
+    assert.match(feedback().textContent, /预测正确/);
+    await click("重新预测");
+    await click("清除偏移");
+    await toggle("#actor-critic-td .q-choices button");
+    assert.equal(feedback(), null);
+    await click("偏移验证");
+    assert.match(feedback().textContent, /与预测不符.*0\.6736/);
     await click("查看末步");
     assert.equal(query("#actor-critic-td input"), null);
+    assert.equal(feedback(), null);
+    await toggle("#actor-critic-td .q-choices button");
+    assert.match(feedback().textContent, /判断正确.*掩码为 0/);
     await click("返回第 8 步");
     assert.equal(delta(), "-2.0864");
     await click("完整讲义");
@@ -603,6 +630,9 @@ test("第 10 课并列记录两种训练，冻结评估只读联合检查点，�
     assert.deepEqual(progress(), ["1", "1"]);
     assert.match(query("#actor-critic-replay tbody").textContent, /3200/);
     await click("A 更小");
+    await click("实验引导");
+    assert.equal(query("#actor-critic-replay .pp-prediction"), null);
+    await click("实验引导");
     assert.ok(query("#actor-critic-replay .pp-prediction [role=status]"));
     await toggle("#actor-critic-replay input[type=checkbox]");
     assert.equal(query("#actor-critic-replay .pp-prediction [role=status]"), null);
@@ -623,7 +653,7 @@ test("第 10 课的单训、后继估值和联合对照互不覆盖",async()=>{
   const {click,until,content,query}=app;
   try {
     for(let i=0;i<8;i++) await click("下一课");
-    await click("自由实验");
+    await click("实验引导");
     assert.match(content(),/44\.1516/);
     await click("末步");
     assert.match(content(),/后继项置零/);
@@ -655,37 +685,35 @@ test("第 10 课的单训、后继估值和联合对照互不覆盖",async()=>{
   }
 });
 
-test("第 11 课八步引导覆盖原讲义，单条试算和选择结果在切换模式后保留", async () => {
+test("第 11 课单页显示八项实验，λ 验证区分片段与任务末步并保留选择", async () => {
   const app = await openKnee();
   const { click, query, until, toggle } = app;
   try {
     for (let i = 0; i < 9; i++) await click("下一课");
     await until("复现第 7 步");
-    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
-    assert.equal(query(".q-manual").open, false);
+    await checkGuide(app, 8, 20, 6);
+    const feedback = () => query("#gae-mix .pp-prediction [role=status]");
+    await click("保留后继估值");
+    assert.equal(feedback(), null);
+    await click("设为 λ = 1 验证");
+    assert.match(feedback().textContent, /预测正确.*-44\.01916.*0\.919172/);
+    assert.match(query(".pp-counters").textContent, /单条 λ 1\.00.*矩阵 λ 0\.95.*五组训练 0/);
+    await click("使用全部剩余步");
+    assert.equal(feedback(), null);
+    await click("λ 0.95");
+    await click("末项置零");
+    await click("λ 1");
+    assert.match(feedback().textContent, /预测正确.*已结束本次任务.*0\.00000/);
+    await click("复现第 7 步");
     await toggle("#gae-horizon .q-choices button");
     assert.match(query(".pp-prediction [role=status]").textContent, /判断正确.*9\.538/);
     await toggle('[aria-label="展开 2 步"]');
     assert.equal(query(".pp-prediction [role=status]"), null);
-    await click("下一步：多步抵消");
+    await click("多步抵消");
     assert.match(query("#gae-expand .kn-math").textContent, /-7\.153/);
-    await toggle("#gae-expand .pp-brief button");
-    assert.ok(query("#gae-expand .pp-notes details").open);
-    const nodes = root => [...root.querySelectorAll(".formula annotation,.theory-example h4")].map(el => el.textContent);
-    const list = query(".pp-menu").querySelectorAll("button");
-    const all = [];
-    assert.equal(list.length, 8);
-    for (const button of list) {
-      await app.flush(() => button.click());
-      const visible = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
-      assert.equal(visible.length, 1);
-      all.push(...nodes(visible[0]));
-    }
-    assert.equal(all.length, 26);
-    assert.deepEqual(all, nodes(query("#lesson-theory")));
-    await click("自由实验");
-    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 8);
-    await toggle("#gae-mix .pp-brief button");
+    await click("优势加权");
+    await click("实验引导");
+    await click("实验引导");
     assert.equal(query("#gae-mix .ga-segment input").value, "2");
     assert.match(query(".pp-menu [aria-current]").textContent, /优势加权/);
     await click("完整讲义");
@@ -726,10 +754,10 @@ test("第 11 课复制 λ 只生效一次，故障和冻结回放均不改变五
     const gradients = () => query("table[aria-label=五组梯度]").textContent;
     const record = gradients();
     assert.match(record, /-261\.26601/);
-    await click("自由实验");
+    await click("实验引导");
     await toggle("#gae-mix .ga-switch button");
     assert.deepEqual(counters(), ["0.00", "0.80", "1"]);
-    await toggle("#gae-replay .pp-brief button");
+    await click("实验引导");
     await toggle("#gae-replay input[type=checkbox]");
     await click("两者相同");
     assert.ok(query("#gae-replay .pp-prediction [role=status]"));
@@ -748,8 +776,8 @@ test("第 11 课多步展开、采集、逆推、梯度与跨协议摘要独立"
   const {click,until,content,query,toggle}=app;
   try {
     for(let i=0;i<9;i++) await click("下一课");
-    await until("自由实验");
-    await click("自由实验");
+    await until("实验引导");
+    await click("实验引导");
     assert.match(content(),/0\.919172/);
     await click("五步权重示例");
     assert.match(content(),/40\.960%/);
