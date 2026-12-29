@@ -4,7 +4,7 @@ import { TimeSeries } from "../timeseries";
 import { fmt, pct } from "./Controls";
 import { knee, metrics, withinLimits } from "./model";
 import type { Trace } from "./Recorder";
-import { Jump, Prediction } from "./PpoGuide";
+import { Hint, Jump, Prediction } from "./PpoGuide";
 import { JointReplay } from "./JointReplay";
 import { policyDefaults } from "./policyGradient";
 import { measureTraining, protocol, standardIndex, trainingSchemes, trainingSet } from "./ppoTraining";
@@ -48,6 +48,10 @@ export function PpoTrainingLab({ session }: Session) {
       <div className="kn-row"><h3>09　五种策略独立采集与训练</h3>
         <span role="status">五组已训练 {round} 轮{goal?" / "+goal:""}</span>
       </div>
+      <Hint>{goal ? "训练期间观察各组的采样步数和更新次数。暂停后可保存评估摘要。" :
+        !round ? "先执行「五组更新 1 轮」，比较 GAE 单次组和 PPO 的 Actor 更新次数。" :
+          <>各组均采集 {current[0].steps} 步，GAE 单次组更新 {current[0].updates} 次，PPO 0.2 更新 {current[replayPair[0]].updates} 次。
+            {saved.some(s=>s.seed === seed && s.round === round) ? "已保留本轮摘要，可前往实验 10 回放。" : "保留评估摘要后再切换种子。"}</>}</Hint>
       <p>每轮 {protocol.columns} 个环境各采 {protocol.length} 步。首批相同，之后五组按自己的参数和环境状态采集。
         每轮 Actor 整批更新 1 或 {protocol.passes} 次，Critic 均更新一次。固定 γ = {policyDefaults.gamma}，
         λ = {protocol.lambda}，Actor 学习率 {policyDefaults.lr}。保留原始优势，KL 仅供观测。</p>
@@ -108,6 +112,7 @@ function CompareTail({ a, b }: { a: Trace; b: Trace }) {
 export function PpoReplay({ session }: Session) {
   const { history, round, goal, version, pause } = session;
   return <>
+    {!goal && <Hint>固定初态与检查点，先关闭采样和外力矩，再单独施加外力矩。对照 A、B 末段的角差和角速度，判断哪条轨迹停稳。</Hint>}
     {!goal && !round && <div className="kn-row q-start">当前为第 0 轮初始化策略。可先观察初始表现，或进入实验 09 训练。
       <Jump to="train">前往重新采集 →</Jump>
     </div>}

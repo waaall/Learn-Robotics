@@ -7,7 +7,7 @@ import type { ScoredStep } from "./gaeBuffer";
 import { distributionProbe, importance, lottery, repeats } from "./ppoProbe";
 import { standard, type Gaussian } from "./ppoObjective";
 import { Bells } from "./PpoPlots";
-import { Prediction } from "./PpoGuide";
+import { Hint, Prediction } from "./PpoGuide";
 
 export function ImportanceLab() {
   const [config,set]=useState(lottery);
@@ -15,6 +15,9 @@ export function ImportanceLab() {
   const columns=[["old","旧权重"],["current","新权重"],["values","动作评价"]] as const;
   return <section className="kn-analysis panel">
     <h3>02　重要性采样 · 用旧策略的抽样估计新期望</h3>
+    <Hint>{stats.old[2] !== .01 ? "选择「稀有动作 C」，将单次样本数调到 10，观察首次抽到 C 的次数。" :
+      <>首次抽到 C 共 {stats.counts[2]} 次，重加权标准差为 {fmt(stats.weighted.sd!,3)}。
+        将样本数改为 {config.n === 4096 ? 10 : 4096}，对照相同种子下的波动。</>}</Hint>
     <p>用三种离散动作先做一次可枚举的检查。拖动权重后，同一分布内自动除以权重总和得到概率。
       只从旧分布采样，比较直接平均和逐项乘新旧概率比的结果。</p>
     <div className="pp-three">
@@ -79,6 +82,9 @@ export function RatioLab({item,initial}:{item:ScoredStep;initial:Gaussian}) {
   const ratio=Math.exp(log-item.oldLog);
   return <section className="kn-analysis panel">
     <h3>03　连续动作 · 在同一个 u 上重算密度</h3>
+    <Hint>{current.mu === old.mu && current.sigma === old.sigma ?
+      "分布已重合。只移动当前均值，核对压缩前后两组对数密度差。" :
+      <>当前对数密度差为 {fmt(log-item.oldLog,5)}。点击「与旧策略重合」，观察密度比和原力矩。</>}</Hint>
     <p>沿用实验 01 的第 {item.time} 行、环境 {item.env}。旧样本 u = {fmt(u,5)}，归一化动作 a = {fmt(Math.tanh(u),5)}，
       原力矩 {fmt(torqueOf(u),5)} N·m。只试调当前分布，不重新抽动作。</p>
     <div className="pp-two"><Bells old={old} current={current} u={u}/>
@@ -107,6 +113,11 @@ export function KlLab({item}:{item:ScoredStep}) {
   const squared=old.sigma**2+(old.mu-current.mu)**2;
   return <section className="kn-analysis panel">
     <h3>07　KL 散度 · 比较整条分布</h3>
+    <Hint>{current.mu === old.mu && current.sigma === old.sigma ?
+      "两条曲线重合。点击「同点等密度」，观察原动作处的两个圆点和曲线峰值的位置。" :
+      Math.abs(rho-1) < 1e-9 ?
+        <>所选动作的 ρ ≈ 1，整条分布的 KL 为 {report.exact.toPrecision(4)} nat。改变样本数，比较抽样估计与解析值。</> :
+        "先点击「与旧策略重合」，记录 ρ 和旧到新 KL。"}</Hint>
     <p>独立试算环境 {item.env}、第 {item.time} 行的动作前状态。初始只将均值右移一个旧标准差。点击「同点等密度」，将均值关于原样本镜像，再比较单点 ρ 与整体 KL。</p>
     <div className="pp-two"><Bells old={old} current={current} u={u}/>
       <div className="pp-stack"><Parameters current={current} old={old} set={set}/>

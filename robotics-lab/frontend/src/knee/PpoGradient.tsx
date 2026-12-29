@@ -6,7 +6,7 @@ import { inputCount, policyDefaults } from "./policyGradient";
 import { evaluateItem, standard } from "./ppoObjective";
 import { branches, examples, inspectGradient, trace } from "./ppoProbe";
 import { demoBatches, frozenBatch, protocol } from "./ppoTraining";
-import { Prediction } from "./PpoGuide";
+import { Hint, Prediction } from "./PpoGuide";
 
 const features=["偏置","角差","速度","上一力矩"];
 export function Parameter({index,choose}:{index:number;choose:(i:number)=>void}) {
@@ -29,6 +29,8 @@ export function GradientLab() {
   const x=g.v.output.x[i%inputCount], score=i<inputCount?g.score.mu:g.score.raw;
   return <section className="kn-analysis panel">
     <h3>06　单项梯度为零时的参数变化</h3>
+    <Hint>{g.v.flat ? <>当前单项处于平坦区，所选参数的整批梯度为 {fmt(g.total,6)}。用下表比较单项 SGD 与整批 SGD 更新后的 ρ。</> :
+      "将分叉前的更新次数设为 2，选「正优势 · 高于上限」，再核对单项梯度与中央差分。"}</Hint>
     <p>独立重放第 {data.number} 批。按钮按第 {initial} 次更新后的比值分类，切换检查点时固定同一条记录。
       当前第 {item.time} 行，环境 {item.env}，Â = {fmt(item.advantage,5)}，外层折扣 {fmt(item.row.discount,5)}。</p>
     <div className="kn-switch pp-switch">{choices.map(([label,j])=>

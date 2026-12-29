@@ -4,7 +4,7 @@ import { TimeSeries } from "../timeseries";
 import { fmt, pct, Slider } from "./Controls";
 import { RatioBins } from "./PpoPlots";
 import { demoBatches, fixedSchemes, FixedComparison, frozenBatch, protocol, standardIndex } from "./ppoTraining";
-import { Prediction } from "./PpoGuide";
+import { Hint, Prediction } from "./PpoGuide";
 
 const milestones = [protocol.passes, 2 * protocol.passes, 4 * protocol.passes];
 const lastPass = milestones[milestones.length - 1];
@@ -47,6 +47,9 @@ export function PpoFixed({ session }: { session: ReturnType<typeof useFixedCompa
         {demoBatches.map(n=><option key={n}>{n}</option>)}</select>　批</label>
       <button className="button" onClick={()=>reset(number)}>重置六组</button>
     </div>
+    <Hint>{latest < 8 ? "计算至第 8 次，记录所选方案的解析 KL，再回看第 4 次。" :
+      at === 4 ? <>第 4 次与第 8 次的解析 KL 分别为 {fmt(current.kl,5)} 和 {fmt(history[8][selected].kl,5)} nat。对照下方曲线，检查冻结回报的变化。</> :
+        "回看第 4 次，与第 8 次的解析 KL 和冻结回报对照。回看不会撤销更新。"}</Hint>
     <p>共用旧策略、Adam 历史矩和 {current.count} 条记录，固定 Critic。GAE 只走一步，其余方案重复使用整批。
       切换批次或重置六组会清除本实验的检查点。</p>
     <div className="pp-checkpoints">

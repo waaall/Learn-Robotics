@@ -7,7 +7,7 @@ import { examples, trace } from "./ppoProbe";
 import { demoBatches, firstCheck, frozenBatch, protocol, type FrozenBatch } from "./ppoTraining";
 import { Bells, ClipPlot } from "./PpoPlots";
 import { ImportanceLab, RatioLab, KlLab } from "./PpoProbability";
-import { PpoUnit, Prediction } from "./PpoGuide";
+import { Hint, Jump, PpoUnit, Prediction } from "./PpoGuide";
 import { GradientLab, Parameter } from "./PpoGradient";
 
 function FirstStep({data}:{data:FrozenBatch}) {
@@ -18,6 +18,9 @@ function FirstStep({data}:{data:FrozenBatch}) {
   return <section className="kn-analysis panel">
     <div className="kn-row"><h3>04　复算第 11 课与 PPO 的首次更新</h3>
       <Parameter index={i} choose={set}/></div>
+    <Hint>切换「检查参数」，逐项核对两行。当前梯度相差 {Math.abs(gae.gradient[i]-gradient[i]).toExponential(2)}。
+      {data.number === demoBatches[0] ? <Jump to="sample">回到实验 01 选择第 10 批 →</Jump> :
+        "本批保留了此前的 Adam 历史矩，再比较两行的更新后参数。"}</Hint>
     <p>重新生成第 {data.number} 批。两条路径从同一份采集参数和相同 Adam 历史出发。第 11 课直接乘对数密度梯度，PPO 先求密度比再求导。此处固定在本批第一次更新，不受实验 01 的更新次数影响。</p>
     <div className="kn-scroll"><table aria-label="首次更新梯度核对">
       <thead><tr><th>路径</th><th>整批梯度</th><th>更新前</th><th>更新后</th><th>变化量</th></tr></thead>
@@ -47,10 +50,17 @@ function Clipping({advantage,ratio,source}:{advantage:number;ratio:number;source
   }
   const terms=surrogate(r,a,{rule:"ppo",epsilon});
   const lo=1-epsilon,hi=1+epsilon;
-  const reversed = surrogate(r, -a, { rule: "ppo", epsilon });
   const slopes=[-1,1].map(sign=>surrogate(r+sign*1e-8,a,{rule:"ppo",epsilon}).slope);
   return <section className="kn-analysis panel">
     <h3>05　裁剪区间与取小值的作用</h3>
+    {a === 0 || r === lo || r === hi ?
+      <Hint>{a === 0 ? "优势为零，任选一个非零优势算例。" :
+        `当前位于折点，左斜率为 ${fmt(slopes[0],2)}，右斜率为 ${fmt(slopes[1],2)}。切换到另一个折点，比较两侧斜率。`}</Hint> :
+      <Prediction key={[Math.abs(a),r,epsilon].join(":")}
+        prompt={`固定 ρ = ${fmt(r,3)}，将优势从 ${fmt(a,3)} 反号后，斜率如何变化？`}
+        options={["斜率为零", "斜率非零"]} correct={terms.flat ? 0 : 1}
+        trial={{value:a,target:-a,action:"反号验证",apply:adjust}}
+        result={<>优势 {fmt(-a,3)} → {fmt(a,3)}，斜率 {fmt(surrogate(r,-a,{rule:"ppo",epsilon}).slope,3)} → {fmt(terms.slope,3)}。再比较两个折点的左右斜率。</>} />}
     <div className="pp-two">
       <ClipPlot a={a} r={r} epsilon={epsilon}/>
       <div className="pp-stack">
@@ -73,10 +83,6 @@ function Clipping({advantage,ratio,source}:{advantage:number;ratio:number;source
         <button className="button" key={value+":"+point} onClick={()=>{width(standard.epsilon);setPoint(value,point);}}>
           Â {value} · ρ {fmt(point,1)}</button>))}
     </div>
-    {a !== 0 && r !== lo && r !== hi && <Prediction key={[a,r,epsilon].join(":")}
-      prompt="若只将优势反号，PPO 在此处的斜率会怎样？"
-      options={["变为零", "保留非零斜率"]} correct={reversed.flat ? 0 : 1}
-      result={<>按反号后的优势 {fmt(-a, 4)} 取较小值，斜率为 {fmt(reversed.slope, 4)}。点击「优势反号」核对曲线。</>} />}
     <div className="kn-costs">
       <div>ρ Â<strong>{fmt(terms.raw,4)}</strong></div><div>clip(ρ) Â<strong>{fmt(terms.bounded,4)}</strong></div>
       <div>取小值 L<strong>{fmt(terms.objective,4)}</strong></div>
@@ -138,6 +144,10 @@ export const PpoTrace = memo(function PpoTrace() {
           setNumber(n);update(n===demoBatches[0]?1:2);select(protocol.columns);
         }}>第 {n} 批</button>)}</div>
       </div>
+      <Prediction key={number + ":" + index} prompt="回到更新前，这条动作的密度比 ρ 为多少？"
+        options={["0", "1", "取决于优势"]} correct={1}
+        trial={{value:pass,target:0,action:"回看更新前",apply:update}}
+        result={<>更新前两份参数相同，ρ = {fmt(v.ratio,5)}。同一个力矩在首次更新后，ρ = {fmt(history[1].d.ratios[index],5)}。</>} />
       <div className="pp-two">
         <Bells old={row.output} current={v.output} u={row.u}/>
         <div className="pp-stack">
@@ -156,10 +166,6 @@ export const PpoTrace = memo(function PpoTrace() {
           </div>
         </div>
       </div>
-      <Prediction key={number + ":" + index} prompt="预测：回到更新前，这条动作的密度比 ρ 为多少？"
-        options={["0", "1", "取决于优势"]} correct={1}
-        result={<>原动作未变。更新前两份参数相同，ρ = {fmt(history[0].d.ratios[index], 5)}；
-          首次更新后，ρ = {fmt(history[1].d.ratios[index], 5)}。移动回看滑块可核对。</>} />
       <div className="kn-math">
         <span>旧 ln π = {fmt(item.oldLog,6)}　当前 ln π = {fmt(v.log,6)}　ρ = exp(当前 − 旧) = {fmt(v.ratio,6)}</span>
         <b>{v.flat?"位于裁剪平坦区 · 下一次单项策略梯度为零":v.outside?"比值越界 · 仍保留修正梯度":"比值在区间内 · 使用原目标"}</b>
@@ -168,7 +174,7 @@ export const PpoTrace = memo(function PpoTrace() {
       {d.outside > 0 ? <div className="kn-row"><span>定位本批越界样本</span>{examples(data,d.ratios).map(([name,i])=>
         <button key={name} className="button" onClick={()=>select(i)}>{name}</button>)}</div> :
         <p>当前检查点没有密度比越界的样本。调整回看次数，再比较越界与平坦区的数量。</p>}
-      <p className="kn-note">首次更新前所有比值为 1。首批原始优势均为负。切到第 {demoBatches[1]} 批并回看第 2 次更新后，可查看正、负优势的四类越界记录。此前各批按第 11 课训练，每批更新一次。</p>
+      <p className="kn-note">首批原始优势均为负。切到第 {demoBatches[1]} 批并回看第 2 次更新后，可查看正、负优势的四类越界记录。此前各批按第 11 课训练，每批更新一次。</p>
     </section>
     </PpoUnit>
     <PpoUnit id="importance"><ImportanceLab /></PpoUnit>
