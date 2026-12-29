@@ -6,6 +6,7 @@ import { logScale } from "./gaussian";
 import { knee } from "./model";
 import { inputCount, type PolicyBatch, type PolicyConfig, type PolicyStep, type PolicyUpdate } from "./policyGradient";
 import { inspectSample, inspectUpdate } from "./policyProbe";
+import { Jump, PolicyUnit, Prediction } from "./PolicyGuide";
 
 const f = (v: number) => fmt(v, 6);
 const inputs = ["偏置", "角度权重", "速度权重", "上一力矩权重"];
@@ -108,12 +109,15 @@ function Gradient({batch, update, row, config, busy, advance}: TraceProps & {row
       大步长可能跨过尺度限幅点。试算不改变训练权重。</p>
     <div className="kn-row">
       <h4>单项试算 · 只改{names[index]}</h4>
-      <label>试算学习率　<select value={rate} onChange={e=>setRate(+e.target.value)}>
+      <label>试算学习率　<select aria-label="试算学习率" value={rate} onChange={e=>setRate(+e.target.value)}>
         {[0.0001,0.001,0.01].map(v=><option key={v}>{v}</option>)}
       </select></label>
     </div>
     <p>仅用这一项做普通梯度下降。正评分时，提高该动作的对数密度可降低损失；负评分时方向相反。
       梯度只描述局部变化。固定首批轨迹 1 的首步，选均值偏置，将试算学习率从 0.001 改为 0.01，比较损失。</p>
+    <Prediction key={[index,rate,info.loss,info.trialLoss].join(":")} prompt="按当前试算学习率只改这一个参数，单项损失如何变化？"
+      options={["降低", "升高", "不变"]} correct={info.trialLoss < info.loss ? 0 : info.trialLoss > info.loss ? 1 : 2}
+      result={<>损失从 {f(info.loss)} 变为 {f(info.trialLoss)}。比较新旧均值与固定样本的距离，并核对标准差。</>} />
     <div className="kn-math">
       <span>副本参数 = {f(batch.before[index])} − {rate} × ({f(info.local)}) ≈ {f(info.trialValue)}</span>
       <b>ln π：{f(info.log)} → {f(info.trialLog)}　　单项损失：{f(info.loss)} → {f(info.trialLoss)}</b>
@@ -131,8 +135,9 @@ function Gradient({batch, update, row, config, busy, advance}: TraceProps & {row
     {next ? <p className="kn-callout">本项权重 w = {f(weight)}，整批更新后该样本的对数密度变化 {f(next.log-info.log)}。
       {weight*(next.log-info.log)<0 ? "变化方向与单项优化的局部方向相反。":"可切换另一条轨迹检查变化方向。"}
       其他样本也参与同一次更新，图中的两条曲线使用全部参数。</p> :
-      <div className="kn-row"><p>首批已采集，参数尚未改变。执行一次 Adam 后对照同一条记录。</p>
+      <div className="kn-row"><p>首批已采集 {batch.steps} 步。执行一次整批 Adam 更新后，实验 05 将从第 1 轮续训。</p>
         <button className="button primary" disabled={busy} onClick={advance}>更新 1 轮</button></div>}
+    {next && <Jump to="train">查看训练进度与检查点 →</Jump>}
   </section>;
 }
 
@@ -149,48 +154,71 @@ export function PolicyTrace({ latest, showFirst, switchBatch, ...props }: TraceP
   // 这组起点回报的经验离散程度使用全部轨迹；留一基线仍排除所选轨迹。
   const mean = group.reduce((sum,p)=>sum+p[0].future,0)/group.length;
   const spread = Math.sqrt(group.reduce((sum,p)=>sum+(p[0].future-mean)**2,0)/group.length);
+  const record = `第 ${update?.round ?? 1} 批 · 第 ${groupIndex+1} 组 · 轨迹 ${pathIndex+1} · 第 ${t+1} 步`;
+  const batches = latest > 1 && <div className="kn-switch">
+    <button aria-pressed={showFirst} onClick={()=>switchBatch(true)}>首批</button>
+    <button aria-pressed={!showFirst} onClick={()=>switchBatch(false)}>最新批次</button>
+  </div>;
+  function selectPath(i: number) {
+    setPath(i);
+    seek(Math.min(t,group[i].length-1));
+  }
   return <>
-    <section className="panel kn-analysis">
-      <div className="kn-row">
-        <h3>03　同一起点的轨迹与相对评分</h3>
-        {latest > 1 && <div className="kn-switch">
-          <button aria-pressed={showFirst} onClick={()=>switchBatch(true)}>首批</button>
-          <button aria-pressed={!showFirst} onClick={()=>switchBatch(false)}>最新批次</button>
-        </div>}
-        <label>起点组　<select value={groupIndex} onChange={e=>{setGroup(+e.target.value);seek(0);}}>
-          {batch.trajectories.map((_,i)=><option key={i} value={i}>第 {i+1} 组</option>)}
+    <PolicyUnit id="paths">
+      <section className="panel kn-analysis">
+        <div className="kn-row">
+          <h3>03　同一起点的轨迹与相对评分</h3>
+          {batches}
+          <label>起点组　<select value={groupIndex} onChange={e=>{setGroup(+e.target.value);seek(0);}}>
+            {batch.trajectories.map((_,i)=><option key={i} value={i}>第 {i+1} 组</option>)}
+          </select></label>
+        </div>
+        <p>第 {update?.round ?? 1} 轮用同一套参数采集 {config.groups} 组，每组 {config.paths} 条轨迹。第 {groupIndex+1} 组从
+          角度 {f(start.q)} rad、速度 {f(start.dq)} rad/s 出发。每条轨迹独立采样力矩，后续状态可以不同。前两项实验的动作与参数不传入训练。</p>
+        <p className="kn-note">本组起点回报均值 {f(mean)}，标准差 {f(spread)}（方差分母为 {group.length}）。
+          这里统计整条轨迹的回报波动，动作分布的 σ 衡量单步采样的离散程度。</p>
+        <div className="pg-step">
+          <Slider label="轨迹步号" min={1} max={path.length} step={1} value={t+1} onChange={v=>seek(v-1)} />
+          <button className="button" onClick={()=>seek(0)}>回到首步</button>
+        </div>
+        <Prediction key={record} prompt={`轨迹 ${pathIndex+1} 第 ${t+1} 步的权重 w 是正、负还是零？`}
+          options={["正", "负", "零"]} correct={row.weight>0?0:row.weight<0?1:2}
+          result={<>G = {f(row.future)}，b = {f(row.base)}。本步外层折扣 {fmt(row.discount,8)} 为正，权重与 G − b 同号。</>} />
+        <div className="kn-scroll"><table aria-label="同组轨迹的相对评分">
+          <thead><tr><th>选取样本</th><th>总步数</th><th>力矩 / N·m</th><th>即时奖励</th><th>后续回报 G</th><th>基线 b</th><th>G − b</th></tr></thead>
+          <tbody>{group.map((p,i)=>{
+            const r = p[t];
+            return <tr key={i} data-selected={i===pathIndex}>
+              <th><button className="kn-link" aria-pressed={i===pathIndex} onClick={()=>selectPath(i)}>轨迹 {i+1}</button></th>
+              <td>{p.length}{p.at(-1)!.frame.terminated?" · 越界":""}</td>
+              {r ? <><td>{f(r.frame.torque)}</td><td>{f(r.frame.reward)}</td><td>{f(r.future)}</td>
+                <td>{f(r.base)}</td><td>{f(r.future-r.base)}</td></> : <td colSpan={5}>已结束，后续回报按 0 计</td>}
+            </tr>;
+          })}</tbody>
+        </table></div>
+        <p>{config.baseline ? "基线取同组其余轨迹同一时刻的平均回报，不含自身。它只按起点和时间分组，未估计当前状态的价值。" :
+          "已关闭基线，直接用回报计算权重。"} 只累计本课 {knee.steps} 步窗口内的奖励，越界当步计入惩罚。</p>
+        <div className="kn-math">
+          <span>轨迹 {pathIndex+1} · 第 {t+1} 步　G = {f(row.frame.reward)} + {config.gamma} × ({f(path[t+1]?.future ?? 0)}) ≈ {f(row.future)}</span>
+          {config.baseline && <span>b = ({group.filter((_,i)=>i!==pathIndex).map(p=>f(p[t]?.future ?? 0)).join(" + ")}) / {group.length-1} ≈ {f(row.base)}</span>}
+          <b>从起点计的权重 w = {config.gamma}<sup>{t}</sup> × ({f(row.future)} − ({f(row.base)})) ≈ {f(row.weight)}</b>
+        </div>
+        <p className="kn-note">第 {t+1} 步对应 t = {t}，外层折扣为 {f(row.discount)}。回报 G 已含当前奖励。
+          外层折扣将它换算到起点。实验 04 使用选中行的动作与评分。</p>
+        <Jump to="gradient">用轨迹 {pathIndex+1} 第 {t+1} 步核对梯度 →</Jump>
+      </section>
+    </PolicyUnit>
+    <PolicyUnit id="gradient">
+      <div className="kn-row pg-record">
+        <b>{record}</b>
+        {batches}
+        <label>轨迹　<select aria-label="梯度样本轨迹" value={pathIndex} onChange={e=>selectPath(+e.target.value)}>
+          {group.map((_,i)=><option key={i} value={i}>轨迹 {i+1}</option>)}
         </select></label>
-      </div>
-      <p>第 {update?.round ?? 1} 轮用同一套参数采集 {config.groups} 组，每组 {config.paths} 条轨迹。第 {groupIndex+1} 组从
-        角度 {f(start.q)} rad、速度 {f(start.dq)} rad/s 出发。每条轨迹独立采样力矩，后续状态可以不同。前两项实验的动作与参数不传入训练。</p>
-      <p className="kn-note">本组起点回报均值 {f(mean)}，标准差 {f(spread)}（方差分母为 {group.length}）。
-        这里统计整条轨迹的回报波动，动作分布的 σ 衡量单步采样的离散程度。</p>
-      <div className="pg-step">
-        <Slider label="轨迹步号" min={1} max={path.length} step={1} value={t+1} onChange={v=>seek(v-1)} />
         <button className="button" onClick={()=>seek(0)}>回到首步</button>
+        <Jump to="paths">更换起点与步号 →</Jump>
       </div>
-      <div className="kn-scroll"><table aria-label="同组轨迹的相对评分">
-        <thead><tr><th>选取样本</th><th>总步数</th><th>力矩 / N·m</th><th>即时奖励</th><th>后续回报 G</th><th>基线 b</th><th>G − b</th></tr></thead>
-        <tbody>{group.map((p,i)=>{
-          const r = p[t];
-          return <tr key={i} data-selected={i===pathIndex}>
-            <th><button className="kn-link" aria-pressed={i===pathIndex} onClick={()=>{setPath(i);seek(r?t:p.length-1);}}>轨迹 {i+1}</button></th>
-            <td>{p.length}{p.at(-1)!.frame.terminated?" · 越界":""}</td>
-            {r ? <><td>{f(r.frame.torque)}</td><td>{f(r.frame.reward)}</td><td>{f(r.future)}</td>
-              <td>{f(r.base)}</td><td>{f(r.future-r.base)}</td></> : <td colSpan={5}>已结束，后续回报按 0 计</td>}
-          </tr>;
-        })}</tbody>
-      </table></div>
-      <p>{config.baseline ? "基线取同组其余轨迹同一时刻的平均回报，不含自身。它只按起点和时间分组，未估计当前状态的价值。" :
-        "已关闭基线，直接用回报计算权重。"} 只累计本课 {knee.steps} 步窗口内的奖励，越界当步计入惩罚。</p>
-      <div className="kn-math">
-        <span>轨迹 {pathIndex+1} · 第 {t+1} 步　G = {f(row.frame.reward)} + {config.gamma} × ({f(path[t+1]?.future ?? 0)}) ≈ {f(row.future)}</span>
-        {config.baseline && <span>b = ({group.filter((_,i)=>i!==pathIndex).map(p=>f(p[t]?.future ?? 0)).join(" + ")}) / {group.length-1} ≈ {f(row.base)}</span>}
-        <b>从起点计的权重 w = {config.gamma}<sup>{t}</sup> × ({f(row.future)} − ({f(row.base)})) ≈ {f(row.weight)}</b>
-      </div>
-      <p className="kn-note">第 {t+1} 步对应 t = {t}，外层折扣为 {f(row.discount)}。回报 G 已含当前奖励；
-        外层折扣将它换算到起点。下一区使用选中行的动作与评分。</p>
-    </section>
-    <Gradient {...props} row={row} />
+      <Gradient {...props} row={row} />
+    </PolicyUnit>
   </>;
 }

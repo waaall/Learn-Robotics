@@ -179,17 +179,13 @@ function CompareError({a,b}:{a:Trace;b:Trace}) {
 
 export function JointEvaluation({session}:Session) {
   const {goal,history,rounds,pause,version,seed} = session;
-  if (goal) return <div className="kn-row panel kn-analysis">
-    <p>三组正在联合训练（{rounds} / {goal} 轮）。暂停后可查看完整检查点。</p>
-    <button className="button" onClick={pause}>暂停并查看回放</button>
-  </div>;
   return <>
-    <div className={"kn-row "+(rounds?"ac-record":"q-start")}>
+    {!goal && <div className={"kn-row "+(rounds?"ac-record":"q-start")}>
       {rounds ? <span>联合训练种子 {seed} · 已训练 {rounds} 轮 · 当前回放轮次见对照检查点。</span>
         : <span>第 0 轮：三组使用相同的初始策略。实验 03 的单训不会改变这些策略。</span>}
       <Jump to="train">前往三组联合训练 →</Jump>
-    </div>
-    <JointReplay key={version} history={history}>
+    </div>}
+    <JointReplay key={version} history={history} goal={goal} pause={pause}>
       {(a,b)=><CompareError a={a} b={b}/>}
     </JointReplay>
   </>;

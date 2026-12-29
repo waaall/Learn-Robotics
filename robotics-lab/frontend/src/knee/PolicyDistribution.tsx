@@ -4,6 +4,7 @@ import { fmt, Slider } from "./Controls";
 import { logDensity, nearLimit, normal, torqueOf } from "./gaussian";
 import { knee, torques } from "./model";
 import { defaults, random } from "./training";
+import { Prediction } from "./PolicyGuide";
 
 const initial = { mu: 0.4, sigma: 0.3, seed: defaults.seed };
 const sampleCount = 4096;
@@ -92,6 +93,9 @@ export function PolicyDistribution({ low, high }: { low: number; high: number })
       <Slider label="均值 μ" min={-1.5} max={1.5} step={0.05} value={mu} onChange={setMu} />
       <Slider label="标准差 σ" min={0.05} max={1.6} step={0.05} value={sigma} onChange={setSigma} />
     </div>
+    <Prediction prompt="固定 μ 和 σ，换一批噪声后，哪一项保持不变？"
+      options={["命中次数", "理论区间概率"]} correct={1}
+      result={<>区间概率由分布和区间端点决定。当前 {sampleCount} 次采样中有 {hits} 次落入 [{low}, {high}) N·m，频率为 {percent(hits/sampleCount)}。</>} />
     <div className="kn-math">
       <span>种子 {seed} · 样本 1　u = μ + σz = {mu} + {sigma} × ({fmt(noise[0],6)}) ≈ {fmt(u,6)}</span>
       <b>a = tanh(u) ≈ {fmt(Math.tanh(u),6)}　→　τ = {knee.limit}a ≈ {fmt(torque,6)} N·m</b>

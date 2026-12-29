@@ -1,15 +1,17 @@
 // 第 09 课：核对单步力矩替换的闭环后果，以及固定噪声下两种坐标中的区间频率。
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { act } from "react";
+import { act, createElement } from "react";
 import { mountApp } from "./helpers/app-harness.mjs";
 import { loadFrontendModule } from "./helpers/frontend-module.mjs";
 
-const loaded = await loadFrontendModule("/src/knee/PolicyIntro.tsx");
+const loaded = await loadFrontendModule("/src/knee/PolicyLab.tsx");
 after(() => loaded.close());
 
 test("连续制动与分布实验相互独立；同一批样本更换坐标后保留区间计数", async () => {
-  const app = await mountApp(loaded.module.PolicyIntro);
+  const lesson = { mode: "policy", steps: [], concepts: [] };
+  const app = await mountApp(() => createElement(loaded.module.PolicyLab, { lesson }));
+  await app.click("自由实验");
   const { document, HTMLInputElement, Event } = app.dom.window;
   const [brake, density] = document.querySelectorAll(".kn-analysis");
   const read = () => density.querySelector(".kn-callout").textContent;

@@ -16,6 +16,10 @@
 .pg-details p { margin: 8px 0; }
 .pg-settings { grid-template-columns: repeat(4,minmax(0,1fr)); min-width: 0; border: none; padding: 0; margin: 0; }
 .pg-settings label { display: grid; gap: 5px; color: var(--muted); }
+.pg-record { background: white; padding: 10px 16px; border: 1px solid var(--line); border-radius: 6px; }
+.pg-record b { color: var(--a); }
+#policy-train .kn-scroll th:first-child { white-space: normal; min-width: 150px; max-width: 30em; }
+#policy-replay select, #policy-train select { max-width: 100%; }
 @container bench (max-width: 730px) {
   .pg-settings { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .pg-sample { grid-template-columns: minmax(0,1fr); }

@@ -145,16 +145,12 @@ function CompareReturn({a,b}:{a:Trace;b:Trace}) {
 
 export function GaeReplay({session}:Session) {
   const {history,round,goal,pause,version}=session;
-  if (goal) return <div className="kn-row panel kn-analysis">
-    <p>五组正在采集训练（{round} / {goal} 轮）。暂停后可回放最新的完整检查点。</p>
-    <button className="button" onClick={pause}>暂停并查看回放</button>
-  </div>;
   return <>
-    {!round && <div className="kn-row q-start">
+    {!goal && !round && <div className="kn-row q-start">
       当前是第 0 轮。五组 Actor 的初始参数相同，尚未使用各组的 λ 更新。
       <Jump to="train">前往五组训练 →</Jump>
     </div>}
-    <JointReplay key={version} history={history} section="08" pair={[lambdas.indexOf(defaultLambda),0]}>
+    <JointReplay key={version} history={history} goal={goal} pause={pause} section="08" pair={[lambdas.indexOf(defaultLambda),0]}>
       {(a,b)=><CompareReturn a={a} b={b}/>}
     </JointReplay>
   </>;

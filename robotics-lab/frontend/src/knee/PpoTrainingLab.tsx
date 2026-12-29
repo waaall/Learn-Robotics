@@ -84,7 +84,7 @@ export function PpoTrainingLab({ session }: Session) {
       </table></div>}
       {!goal && round > 0 && <div className="kn-row">
         <span>当前每组已采 {current[0].steps} 步，已保存 {history.length} 个评估检查点。</span>
-        <Jump to="replay">检查第 {round} 轮的闭环表现 →</Jump>
+        <Jump to="replay">选择检查点并回放 →</Jump>
       </div>}
     </section>;
 }
@@ -107,15 +107,11 @@ function CompareTail({ a, b }: { a: Trace; b: Trace }) {
 
 export function PpoReplay({ session }: Session) {
   const { history, round, goal, version, pause } = session;
-  if (goal) return <div className="kn-row panel kn-analysis">
-    <p>正在采集训练（{round} / {goal} 轮）。暂停后可检查已保存的策略。</p>
-    <button className="button" onClick={pause}>暂停并查看回放</button>
-  </div>;
   return <>
-    {!round && <div className="kn-row q-start">当前为第 0 轮初始化策略。可先观察初始表现，或进入实验 09 训练。
+    {!goal && !round && <div className="kn-row q-start">当前为第 0 轮初始化策略。可先观察初始表现，或进入实验 09 训练。
       <Jump to="train">前往重新采集 →</Jump>
     </div>}
-    <JointReplay history={history} key={version} section="10" pair={replayPair}>
+    <JointReplay history={history} key={version} goal={goal} pause={pause} section="10" pair={replayPair}>
       {(a,b) => <CompareTail a={a} b={b} />}
     </JointReplay>
   </>;

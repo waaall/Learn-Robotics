@@ -4,6 +4,7 @@ import { fmt, Slider } from "./Controls";
 import { Dqn, dqnDefaults } from "./dqn";
 import { knee, metrics, period, rollout, step, torques, withinLimits, type Frame, type Policy } from "./model";
 import { PolicyDistribution } from "./PolicyDistribution";
+import { PolicyUnit, Prediction } from "./PolicyGuide";
 import "./policyIntro.css";
 
 const referenceSteps = 50_000;
@@ -55,12 +56,15 @@ function Braking({ policy, tail }: Replay) {
   return <>
     <p>第 08 课默认 DQN（种子 {dqnDefaults.seed}，训练 {referenceSteps} 步），零位静止起步，无扰动。
       第 {original.step} 步前，角度偏差 {fmt(original.before.q-knee.goal,5)} rad，角速度 {fmt(original.before.dq,5)} rad/s，
-      原策略选 {original.torque} N·m。只替换这一步，随后恢复原策略。下方连续策略的训练不读取这条轨迹或 DQN 权重。</p>
+      原策略选 {original.torque} N·m。只替换这一步，随后恢复原策略。实验 05 独立训练连续策略。</p>
     <div className="pi-controls">
       <Slider label="替换力矩" value={torque} min={-knee.limit} max={knee.limit} step={0.01} unit="N·m" onChange={choose} />
       <div className="kn-switch">{choices.map(v =>
         <button key={v} aria-pressed={v === torque} onClick={() => choose(v)}>{v} N·m</button>)}</div>
     </div>
+    <Prediction key={torque} prompt={`替换为 ${fmt(torque,2)} N·m 后，末段能否连续停稳？`}
+      options={["连续停稳", "未连续停稳"]} correct={result.settled ? 0 : 1}
+      result={<>本步末角速度 {fmt(state.dq,5)} rad/s，末段绝对角速度峰值 {fmt(peak,5)} rad/s。逐步核对最后 {knee.holdSteps} 步的角差和速度。</>} />
     <div className="pi-pair">
       <SpeedPlot title={`${period*1000} ms 后的角速度 · 横轴为力矩 / N·m`}
         range={range} ticks={[lo, (lo+hi)/2, hi]} points={options} focus={{ x:torque, speed:state.dq }} />
@@ -97,7 +101,7 @@ function DqnCase() {
   }, []);
   return <section className="panel kn-analysis">
     <h3>01　两档力矩之间的制动</h3>
-    {!record ? <p role="status">正在复现第 08 课默认 DQN：{progress} / {referenceSteps} 步。此对照不参与下方连续策略的训练。</p>
+    {!record ? <p role="status">正在复现第 08 课默认 DQN（{progress} / {referenceSteps} 步）。可先进入高斯采样实验。</p>
       : record.tail.length < knee.holdSteps ? <p>本次复现提前越界，无法比较完整末段。后续实验可独立进行。</p>
       : <Braking {...record} />}
   </section>;
@@ -105,7 +109,7 @@ function DqnCase() {
 
 export function PolicyIntro() {
   return <>
-    <DqnCase />
-    <PolicyDistribution low={low} high={high} />
+    <PolicyUnit id="brake"><DqnCase /></PolicyUnit>
+    <PolicyUnit id="density"><PolicyDistribution low={low} high={high} /></PolicyUnit>
   </>;
 }

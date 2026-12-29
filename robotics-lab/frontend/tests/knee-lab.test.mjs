@@ -11,9 +11,9 @@ after(() => loaded.close());
 async function openKnee() {
   const lab = new MockLab();
   const fetch = lab.fetch;
-  const concepts = { mdp: 6, "actor-critic": 22, gae: 20, ppo: 29 };
+  const concepts = { mdp: 6, policy: 20, "actor-critic": 22, gae: 20, ppo: 29 };
   const examples = {
-    mdp: [1, 2], "actor-critic": [6, 8, 10, 14, 17, 19], gae: [3, 7, 9, 12, 15, 17], ppo: [3, 8, 11, 16, 18, 24, 27],
+    mdp: [1, 2], policy: [5, 3, 6, 11, 14], "actor-critic": [6, 8, 10, 14, 17, 19], gae: [3, 7, 9, 12, 15, 17], ppo: [3, 8, 11, 16, 18, 24, 27],
   };
   const lessons = ["observation", "return", "mdp", "coverage", "network", "backprop", "dqn", "policy", "actor-critic", "gae", "ppo"].map(mode => ({
     id: "rl-" + mode, experiment_id: "rl-" + mode, adapter: "knee-joint",
@@ -22,7 +22,8 @@ async function openKnee() {
       ({ title: "膝关节" + i, text: "说明", formula: "q_" + i })),
     examples: (examples[mode] ?? [0]).map(conceptIndex =>
       ({ title: "算例" + conceptIndex, code: "# 仅展示\nraise Exception()", note: "不执行", conceptIndex })),
-    steps: [], observations: [], sources: [],
+    steps: mode === "policy" ? Array.from({ length: 6 }, (_, i) => "操作 " + (i+1)) : [],
+    observations: [], sources: [],
   }));
   lab.fetch = (path, options) => path === "/api/courses"
     ? Promise.resolve({ ok: true, json: async () => [{ id: "rl", title: "强化学习", lessons }] })
@@ -37,7 +38,12 @@ async function openKnee() {
     }
     assert.ok(app.button(label)?.matches(":enabled"));
   }
-  return { ...app, query, toggle, until, content: () => query(".kn-lab").textContent };
+  const change = (selector, value) => app.flush(() => {
+    const field = query(selector);
+    field.value = String(value);
+    field.dispatchEvent(new app.dom.window.Event("change", { bubbles: true }));
+  });
+  return { ...app, query, toggle, change, until, content: () => query(".kn-lab").textContent };
 }
 
 test("膝关节实验无需会话，按决策步同步播放，课程进度与旧小车分开", async () => {
@@ -342,11 +348,114 @@ test("训练快照独立保留，重置与扰动对照不改变训练步数", as
   }
 });
 
+test("第 09 课六步引导复用全部推导与算例，分布、评分和试算跨模式保留", async () => {
+  const app = await openKnee();
+  const { click, query, toggle, flush, change } = app;
+  const texts = (node, selector) => [...node.querySelectorAll(selector)].map(e => e.textContent);
+  const counters = () => texts(query(".pp-counters"), "b");
+  try {
+    for (let i = 2; i < 9; i++) await click("下一课");
+    assert.match(query(".q-modes [aria-pressed=true]").textContent, /引导学习/);
+    assert.equal(query(".q-manual").open, false);
+    assert.deepEqual(counters(), ["3200", "0", "0"]);
+    const formulas = [], examples = [];
+    const buttons = query(".pp-menu").querySelectorAll("button");
+    assert.equal(buttons.length, 6);
+    for (const [i, button] of buttons.entries()) {
+      await flush(() => button.click());
+      const units = query(".pp-content").querySelectorAll(".pp-unit:not([hidden])");
+      assert.equal(units.length, 1);
+      assert.equal(units[0].querySelector(".pp-brief p").textContent, "操作 " + (i+1));
+      formulas.push(...texts(units[0], ".formula annotation"));
+      examples.push(...texts(units[0], ".theory-example h4"));
+    }
+    assert.equal(formulas.length, 20);
+    assert.equal(examples.length, 5);
+    assert.deepEqual(formulas, texts(query(".q-manual"), ".formula annotation"));
+    assert.deepEqual(examples, texts(query(".q-manual"), ".theory-example h4"));
+    await click("高斯采样");
+    await click("换一批噪声");
+    const density = query("#policy-density .kn-math").textContent;
+    await click("轨迹与基线");
+    await click("轨迹 3");
+    await click("用轨迹 3 第 1 步核对梯度");
+    assert.match(query(".pg-record b").textContent, /轨迹 3 · 第 1 步/);
+    await change('select[aria-label=试算学习率]', "0.01");
+    await toggle("#policy-gradient .pp-prediction button");
+    assert.ok(query("#policy-gradient .pp-prediction [role=status]"));
+    await change("select[aria-label=梯度样本轨迹]", 0);
+    assert.equal(query("#policy-gradient .pp-prediction [role=status]"), null);
+    assert.match(query("#policy-gradient").textContent, /-1\.91283/);
+    await click("自由实验");
+    assert.equal(query(".pp-content").querySelectorAll(".pp-unit:not([hidden])").length, 6);
+    await toggle("#policy-gradient .pp-brief button");
+    assert.equal(query("select[aria-label=试算学习率]").value, "0.01");
+    assert.equal(query("#policy-density .kn-math").textContent, density);
+    await toggle("#policy-gradient .pp-brief button");
+    assert.ok(query("#policy-gradient .pp-notes details").open);
+    assert.deepEqual(counters(), ["3200", "0", "0"]);
+    await click("完整讲义");
+    assert.ok(query(".q-manual").open);
+  } finally {
+    await app.close();
+  }
+});
+
+test("第 09 课首批只用一次，回看与续训独立，跨种子保留摘要和最近策略", async () => {
+  const app = await openKnee();
+  const { click, query, change, until, toggle } = app;
+  const counters = () => [...query(".pp-counters").querySelectorAll("b")].map(e=>e.textContent);
+  const saved = () => query("table[aria-label=连续策略评估摘要] tbody");
+  try {
+    for (let i = 2; i < 9; i++) await click("下一课");
+    await click("梯度与更新");
+    await click("更新 1 轮");
+    await click("连续策略训练");
+    await until("再训练 1 轮");
+    assert.deepEqual(counters(), ["3200", "1", "1"]);
+    assert.equal(query(".pg-settings").disabled, true);
+    await click("再训练 10 轮");
+    await until("再训练 1 轮");
+    await change("select[aria-label=评估检查点]", 1);
+    await click("保留所选策略作对照");
+    await click("回放第 1 轮");
+    assert.equal(query("select[aria-label=回放检查点]").value, "1");
+    await change("select[aria-label=评估初态]", 2);
+    await change("select[aria-label=对照策略]", "pd");
+    await toggle("#policy-replay input[type=checkbox]");
+    const before = query("#policy-replay tbody").textContent;
+    assert.deepEqual(counters(), ["35200", "11", "1"]);
+    await click("连续策略训练");
+    await click("再训练 1 轮");
+    await until("再训练 1 轮");
+    assert.deepEqual(counters(), ["38400", "12", "1"]);
+    await click("闭环评估");
+    assert.equal(query("#policy-replay tbody").textContent, before);
+    assert.equal(query("select[aria-label=评估初态]").value, "2");
+    assert.equal(query("select[aria-label=对照策略]").value, "pd");
+    await click("连续策略训练");
+    await click("重置训练");
+    await change("select[aria-label=训练种子]", 43);
+    assert.match(query(".pp-menu [aria-current]").textContent, /连续策略训练/);
+    assert.equal(query("select[aria-label=对照策略]").value, "saved");
+    assert.match(saved().textContent, /第 1 轮.*种子 42/);
+    await click("再训练 1 轮");
+    await until("保留所选策略作对照");
+    await click("保留所选策略作对照");
+    assert.equal(saved().rows.length, 2);
+    assert.match(saved().textContent, /种子 43/);
+    assert.equal(app.lab.sessionsCreated, 0);
+  } finally {
+    await app.close();
+  }
+});
+
 test("第 09 课逐项试算、首批更新与重置后的评估对照相互独立", async () => {
   const app=await openKnee();
   const {click,query,content,until}=app;
   try {
     for(let i=0;i<7;i++) await click("下一课");
+    await click("自由实验");
     const samples=()=>query("table[aria-label=同组轨迹的相对评分]").textContent;
     const start=samples();
     assert.match(start,/27\.835398/);
@@ -369,6 +478,52 @@ test("第 09 课逐项试算、首批更新与重置后的评估对照相互独�
     assert.equal(query(".pg-settings").disabled,false);
     assert.equal(samples(),start);
     assert.equal(app.lab.sessionsCreated,0);
+  } finally {
+    await app.close();
+  }
+});
+
+for (const [number, mode, train, reset] of [
+  [10, "actor-critic", "三组更新 1 轮", "重置对照"],
+  [11, "gae", "五组更新 1 轮", "重置五组"],
+  [12, "ppo", "五组更新 1 轮", "重置五组"],
+]) test(`第 ${number} 课续训保留评估条件，检查点可跟随最新或固定，重置后恢复默认`, async () => {
+  const app = await openKnee();
+  const { click, query, change, flush, until } = app;
+  const replay = "#" + mode + "-replay ";
+  const field = label => replay + 'select[aria-label="' + label + '"]';
+  const checkpoint = field("对照检查点");
+  const checks = () => [...query(replay.trim()).querySelectorAll("input[type=checkbox]")];
+  const conditions = () => [
+    ...checks().map(e => e.checked),
+    ...["评估初态", "策略 A", "策略 B"].map(label => query(field(label)).value),
+  ];
+  try {
+    for (let i = 2; i < number; i++) await click("下一课");
+    await until("自由实验");
+    await click("自由实验");
+    const defaults = conditions();
+    await flush(() => checks().forEach(e => e.click()));
+    await change(field("评估初态"), 2);
+    await change(field("策略 A"), 0);
+    await change(field("策略 B"), 2);
+    await click(train);
+    await until(train);
+    assert.deepEqual(conditions(), [true, true, "2", "0", "2"]);
+    assert.match(query(checkpoint).selectedOptions[0].textContent, /跟随最新 · 第 1 轮/);
+    await change(checkpoint, 0);
+    const before = query(replay + "tbody").textContent;
+    await click(train);
+    await until(train);
+    assert.equal(query(checkpoint).value, "0");
+    assert.equal(query(replay + "tbody").textContent, before);
+    assert.deepEqual(conditions(), [true, true, "2", "0", "2"]);
+    await change(checkpoint, -1);
+    assert.match(query(checkpoint).selectedOptions[0].textContent, /第 2 轮/);
+    assert.notEqual(query(replay + "tbody").textContent, before);
+    await click(reset);
+    assert.deepEqual(conditions(), defaults);
+    assert.match(query(checkpoint).selectedOptions[0].textContent, /第 0 轮/);
   } finally {
     await app.close();
   }
